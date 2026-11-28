@@ -182,9 +182,11 @@ void MeltdownArena::setup_input()
 {
     InputMap *map = InputMap::get_singleton();
     const char *names[] = {"md_left", "md_right", "md_forward", "md_back", "md_dodge", "md_restart",
-        "md_vent", "md_overdrive", "md_training", "md_pause", "md_upgrade_1", "md_upgrade_2", "md_upgrade_3", "md_mute"};
-    const Key keys[] = {KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_R, KEY_Q, KEY_E, KEY_F1, KEY_ESCAPE, KEY_1, KEY_2, KEY_3, KEY_M};
-    for (int i = 0; i < 14; ++i)
+        "md_vent", "md_overdrive", "md_training", "md_pause", "md_upgrade_1", "md_upgrade_2", "md_upgrade_3", "md_mute",
+        "md_pickup", "md_use_gear", "md_jump"};
+    const Key keys[] = {KEY_A, KEY_D, KEY_W, KEY_S, KEY_SHIFT, KEY_R, KEY_Q, KEY_E, KEY_F1, KEY_ESCAPE, KEY_1, KEY_2, KEY_3, KEY_M,
+        KEY_F, KEY_G, KEY_SPACE};
+    for (size_t i = 0; i < std::size(keys); ++i)
     {
         if (map->has_action(names[i]))
             continue;
@@ -239,7 +241,8 @@ void MeltdownArena::_ready()
         return;
     }
     setup_input();
-    camera_offset = camera->get_position();
+    camera_home = camera->get_transform();
+    aim_marker = Object::cast_to<Label>(get_node_or_null("HUD/Aim"));
     cyan = material(Color(0.33, 0.77, 0.86));
     orange = material(Color(0.96, 0.37, 0.16));
     white = material(Color(1.0, 0.94, 0.76), true);
@@ -269,6 +272,13 @@ void MeltdownArena::_ready()
     player = memnew(Node3D);
     player->set_name("Player");
     add_child(player);
+    gear_hint = Object::cast_to<Label>(get_node_or_null("HUD/Gear"));
+    held_cannon = Object::cast_to<MeshInstance3D>(get_node_or_null("Loadout/Cannon"));
+    held_shield = Object::cast_to<MeshInstance3D>(get_node_or_null("Loadout/Shield"));
+    if (held_cannon && held_shield)
+    {
+        held_cannon->get_parent()->reparent(player, false);
+    }
     heat_core = box(player, Vector3(0, 1.3, 0), Vector3(0.22, 0.8, 0.22), white);
     heat_core->set_name("OverdriveCore");
     attack_mesh = memnew(MeshInstance3D);
@@ -314,21 +324,42 @@ void MeltdownArena::_ready()
 void MeltdownArena::_notification(int what)
 {
     if (what == NOTIFICATION_APPLICATION_FOCUS_OUT && player)
+    {
         paused = true;
+        capture_mouse(false);
+    }
+}
+
+void MeltdownArena::capture_mouse(bool capture)
+{
+    if (capture != mouse_captured)
+    {
+        mouse_captured = capture;
+        Input::get_singleton()->set_mouse_mode(capture ? Input::MOUSE_MODE_CAPTURED : Input::MOUSE_MODE_VISIBLE);
+    }
+}
+
+void MeltdownArena::update_camera()
+{
+    Transform3D view = camera_home.rotated(Vector3(0, 1, 0), orbit_yaw);
+    view.origin += world(simulation.player);
+    camera->set_transform(view);
 }
 
 void MeltdownArena::_input(const Ref<InputEvent> &event)
 {
-    const Ref<InputEventMouse> mouse = event;
-    if (mouse.is_valid())
+    const Ref<InputEventMouseMotion> motion = event;
+    if (mouse_captured && motion.is_valid())
     {
-        pointer_position = mouse->get_position();
-        pointer_seen = true;
+        constexpr double radians_per_pixel = 0.0025;
+        orbit_yaw = std::remainder(orbit_yaw - motion->get_screen_relative().x * radians_per_pixel, Math::TAU);
+        update_camera();
     }
 }
 
 void MeltdownArena::_exit_tree()
 {
+    capture_mouse(false);
     if (swing_audio)
         swing_audio->stop();
     if (hit_audio)
@@ -337,9 +368,15 @@ void MeltdownArena::_exit_tree()
 
 void MeltdownArena::restart()
 {
+    for (const auto &entry : drop_meshes)
+    {
+        entry.second->queue_free();
+    }
+    drop_meshes.clear();
     clear_dungeon_visuals();
     clear_environment_visuals();
     simulation.reset(practice);
+    orbit_yaw = 0;
     paused = false;
     steam_left = 0;
     heat_spent_left = 0;
@@ -417,19 +454,16 @@ void MeltdownArena::_physics_process(double delta)
     back.y = 0;
     const Vector3 motion = right.normalized() * movement.x + back.normalized() * movement.y;
     command.move = {motion.x, motion.z};
-    const Vector2 mouse = pointer_seen ? pointer_position : get_viewport()->get_mouse_position();
-    const Vector3 origin = camera->project_ray_origin(mouse);
-    const Vector3 ray = camera->project_ray_normal(mouse);
-    if (ray.y < -0.001f)
-    {
-        const Vector3 target = origin - ray * (origin.y / ray.y);
-        command.aim = {target.x - simulation.player.x, target.z - simulation.player.z};
-    }
+    const Vector3 forward = -back.normalized();
+    command.aim = {forward.x, forward.z};
     command.light = input->is_action_pressed("md_light");
     command.heavy = input->is_action_pressed("md_heavy");
     command.dodge = input->is_action_just_pressed("md_dodge");
+    command.jump = input->is_action_just_pressed("md_jump");
     command.vent = input->is_action_just_pressed("md_vent");
     command.overdrive = input->is_action_just_pressed("md_overdrive");
+    command.pickup = input->is_action_just_pressed("md_pickup");
+    command.use_gear = input->is_action_just_pressed("md_use_gear");
     for (int i = 1; i <= 3; ++i)
     {
         if (input->is_action_just_pressed("md_upgrade_" + String::num_int64(i)))
@@ -483,7 +517,7 @@ void MeltdownArena::update_feedback(float delta)
         }
     }
     trail_clock += delta;
-    const Vector3 position = world(simulation.player, 0.65f);
+    const Vector3 position = world(simulation.player, simulation.player_height + 0.65f);
     if (simulation.heat.mode == meltdown::HeatMode::Overdrive && delta > 0 &&
         trail_clock >= 0.05f && position.distance_to(last_trail_position) >= 0.18f)
     {
@@ -584,9 +618,11 @@ void MeltdownArena::draw_charge(MeshInstance3D *target, const meltdown::Enemy &e
 
 void MeltdownArena::present()
 {
+    capture_mouse(!paused && !simulation.finished && !simulation.choosing_upgrade);
     present_dungeon();
     present_environment();
     present_player();
+    present_gear();
     present_enemies();
     present_attacks();
     present_projectiles();
@@ -594,10 +630,87 @@ void MeltdownArena::present()
     present_hud();
 }
 
+void MeltdownArena::present_gear()
+{
+    using meltdown::GearKind;
+    if (!held_cannon || !held_shield || !gear_hint)
+    {
+        return;
+    }
+    held_cannon->set_visible(simulation.gear == GearKind::Cannon && simulation.charges > 0);
+    held_shield->set_visible(simulation.gear == GearKind::Shield && (simulation.charges > 0 || simulation.guard_time > 0));
+    const bool guarding = simulation.guard_time > 0;
+    held_shield->set_position(guarding ? Vector3(-0.35, 0.9, -0.55) : Vector3(-0.48, 0.7, 0));
+    held_shield->set_scale(guarding ? Vector3(3.2, 1.45, 0.7) : Vector3(1, 1, 1));
+    const auto *nearest = simulation.nearby_drop();
+    for (auto it = drop_meshes.begin(); it != drop_meshes.end();)
+    {
+        const bool taken = std::none_of(simulation.drops.begin(), simulation.drops.end(),
+            [&](const meltdown::GearDrop &drop)
+            {
+                return drop.id == it->first;
+            });
+        if (taken)
+        {
+            it->second->queue_free();
+            it = drop_meshes.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+    for (const auto &drop : simulation.drops)
+    {
+        auto *&mesh = drop_meshes[drop.id];
+        if (!mesh)
+        {
+            mesh = memnew(MeshInstance3D);
+            mesh->set_mesh((drop.kind == GearKind::Cannon ? held_cannon : held_shield)->get_mesh());
+            add_child(mesh);
+        }
+        mesh->set_position(world(drop.position, 0.48f + 0.08f * std::sin(simulation.elapsed * 3)));
+        mesh->set_rotation(Vector3(0, simulation.elapsed, 0));
+        mesh->set_material_override(&drop == nearest ? white : Ref<StandardMaterial3D>());
+    }
+    String text = "GEAR  EMPTY  /  [F] PICK UP";
+    if (simulation.gear != GearKind::None)
+    {
+        const bool cannon = simulation.gear == GearKind::Cannon;
+        text = String(cannon ? "CANNON" : "SHIELD") + "  Lv." +
+            String::num_int64(cannon ? simulation.cannon_rank : simulation.shield_rank) +
+            "  x" + String::num_int64(simulation.charges);
+        if (guarding)
+        {
+            text += "  GUARDING";
+        }
+        else if (simulation.charges > 0)
+        {
+            text += cannon ? "  [G] FIRE" : "  [G] GUARD";
+        }
+    }
+    if (nearest && !simulation.finished && !simulation.choosing_upgrade)
+    {
+        text += simulation.gear == GearKind::None ? "\n[F] TAKE " : "\n[F] REPLACE WITH ";
+        text += nearest->kind == GearKind::Cannon ? "CANNON" : "SHIELD";
+        const int rank = nearest->kind == GearKind::Cannon ? simulation.cannon_rank : simulation.shield_rank;
+        text += rank == 0 ? "  Lv.1" : "  Lv.2";
+    }
+    gear_hint->set_text(text);
+}
+
 void MeltdownArena::present_player()
 {
-    player->set_position(world(simulation.player));
-    camera->set_position(camera_offset + world(simulation.player));
+    player->set_position(world(simulation.player, simulation.player_height));
+    update_camera();
+    if (aim_marker)
+    {
+        Vector3 forward = -camera->get_basis().get_column(2);
+        forward.y = 0;
+        const Vector3 aim_point = world(simulation.player) + forward.normalized() * 3;
+        aim_marker->set_position(camera->unproject_position(aim_point) - aim_marker->get_size() * 0.5f);
+        aim_marker->set_visible(mouse_captured);
+    }
     const auto facing = simulation.attack.pending ? simulation.attack.direction :
         simulation.slash.life > 0 ? simulation.slash.direction : simulation.aim;
     player->set_rotation(Vector3(0, std::atan2(-facing.x, -facing.z), 0));
@@ -876,7 +989,7 @@ void MeltdownArena::present_hud()
         "\nHP " + String::num(simulation.hp, 0) + "     HEAT " + String::num(heat.value, 0) + "  /  " + state + timer +
         "\nWAVE " + String::num_int64(simulation.wave) + "/5   KILLS " + String::num_int64(simulation.kills) + "   BREAKS " + String::num_int64(simulation.broken_bullets) +
         "   DODGE " + String::num(simulation.dash_cooldown, 1) + "   TIME " + String::num(simulation.elapsed, 0) + "s");
-    message->set_text(String("WASD  MOVE   MOUSE  AIM   LMB  SLASH   RMB  HEAVY   SPACE  DODGE\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON"));
+    message->set_text(String("WASD  MOVE   MOUSE  TURN / AIM   LMB  SLASH   RMB  HEAVY   SHIFT  DASH   SPACE  JUMP\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON"));
     if (skills)
     {
         const String q = heat_spent_left > 0 ? "VENT!  -40 HEAT" : overdrive || cooling ? "LOCKED" :
@@ -938,7 +1051,7 @@ void MeltdownArena::present_hud()
 Dictionary MeltdownArena::get_snapshot() const
 {
     Dictionary result;
-    result["player"] = world(simulation.player);
+    result["player"] = world(simulation.player, simulation.player_height);
     result["hp"] = simulation.hp;
     result["hits"] = simulation.hits;
     result["dash_left"] = simulation.dash_left;
@@ -946,6 +1059,12 @@ Dictionary MeltdownArena::get_snapshot() const
     result["heat"] = simulation.heat.value;
     result["heat_mode"] = static_cast<int>(simulation.heat.mode);
     result["kills"] = simulation.kills;
+    result["gear"] = static_cast<int>(simulation.gear);
+    result["gear_charges"] = simulation.charges;
+    result["cannon_rank"] = simulation.cannon_rank;
+    result["shield_rank"] = simulation.shield_rank;
+    result["guard_time"] = simulation.guard_time;
+    result["gear_drops"] = static_cast<int>(simulation.drops.size());
     result["projectiles"] = static_cast<int>(simulation.projectiles.size());
     result["fragments"] = static_cast<int>(simulation.fragments.size());
     result["finished"] = simulation.finished;

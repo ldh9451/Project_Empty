@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Mouse = preload("res://tests/meltdown_mouse.gd")
+
 var failures := 0
 var game: Node3D
 var capture_enabled := false
@@ -41,9 +43,7 @@ func move_to(destination: Vector3) -> void:
     check(game.get_snapshot().player.distance_to(destination) < 0.2, "Input movement reaches environment test position")
 
 func aim_at(position: Vector3) -> void:
-    var mouse := InputEventMouseMotion.new()
-    mouse.position = game.get_node("Camera").unproject_position(position)
-    root.push_input(mouse, true)
+    Mouse.aim_at(game, position)
 
 func capture(name: String) -> void:
     if not capture_enabled:

@@ -100,6 +100,21 @@ namespace meltdown
         bool vent = false;
         bool overdrive = false;
         int upgrade = 0;
+        bool pickup = false;
+        bool use_gear = false;
+        bool jump = false;
+    };
+
+    enum class GearKind
+    {
+        None, Cannon, Shield
+    };
+
+    struct GearDrop
+    {
+        int id;
+        GearKind kind;
+        Vec position;
     };
 
     struct Enemy
@@ -224,9 +239,13 @@ namespace meltdown
     {
         int next_id = 1;
         Vec dash_direction;
+        float jump_speed = 0;
+        float previous_height = 0;
+        void update_jump(bool pressed, float delta);
         void move_player(Vec displacement);
         void start_attack(bool heavy);
         void resolve_attack();
+        void update_gear(const Input &input, float delta);
         void damage_enemy(Enemy &enemy, float damage, const std::shared_ptr<AttackRecord> &record);
         void damage_player(float damage);
         void update_enemies(float delta);
@@ -243,12 +262,13 @@ namespace meltdown
         void damage_environment(EnvironmentObject &object, float damage, const std::shared_ptr<AttackRecord> &record);
         void update_environment(float delta);
         void update_falling_blocks(float delta, Vec old_player);
-        Vec constrain_walls(Vec position, float radius) const;
-        Vec move_body(Vec position, Vec displacement, float radius) const;
+        Vec constrain_walls(Vec position, float radius, float foot_height = 0) const;
+        Vec move_body(Vec position, Vec displacement, float radius, float foot_height = 0) const;
         Vec steer(Enemy &enemy, Vec target) const;
 
     public:
         Vec player;
+        float player_height = 0;
         Vec aim = {0, -1};
         float hp = 100;
         float cooldown = 0;
@@ -271,6 +291,15 @@ namespace meltdown
         int cooling_upgrades = 0;
         int overdrive_upgrades = 0;
         Heat heat;
+        GearKind gear = GearKind::None;
+        int cannon_rank = 0;
+        int shield_rank = 0;
+        int charges = 0;
+        float gear_delay = 0;
+        float guard_time = 0;
+        int guard_hits = 0;
+        std::vector<GearDrop> drops;
+        const GearDrop *nearby_drop() const;
         Attack attack;
         Slash slash;
         std::vector<Enemy> enemies;

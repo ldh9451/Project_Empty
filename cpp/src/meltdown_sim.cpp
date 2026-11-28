@@ -28,6 +28,21 @@ namespace meltdown
             return t >= 0 && t <= 1 ? t : 2;
         }
 
+        float bullet_contact(Vec start, Vec end, float feet_start, float feet_end, float radius)
+        {
+            const float top = 0.6f + radius;
+            if (feet_start > top && feet_end > top)
+            {
+                return 2;
+            }
+            // Clip the relative horizontal sweep to the time when the bullet overlaps the body vertically.
+            const float begin = feet_start > top ? (feet_start - top) / (feet_start - feet_end) : 0;
+            const float finish = feet_end > top ? (top - feet_start) / (feet_end - feet_start) : 1;
+            const Vec motion = end - start;
+            const float t = circle_entry(start + motion * begin, start + motion * finish, {}, radius + 0.35f);
+            return t <= 1 ? begin + t * (finish - begin) : 2;
+        }
+
         bool block_contact(Vec start, Vec end, float y_start, float y_end,
             Vec actor_start, Vec actor_end, float actor_radius, float actor_height)
         {
@@ -117,10 +132,10 @@ namespace meltdown
         return false;
     }
 
-    Vec Simulation::constrain_walls(Vec position, float radius) const
+    Vec Simulation::constrain_walls(Vec position, float radius, float foot_height) const
     {
         const auto lo = DungeonGrid::world_cell(position.x - radius, 0, position.z - radius);
-        const auto hi = DungeonGrid::world_cell(position.x + radius, 1.2f, position.z + radius);
+        const auto hi = DungeonGrid::world_cell(position.x + radius, foot_height + 1.2f - 0.0001f, position.z + radius);
         for (const auto p : dungeon.occupied(lo, hi))
         {
             if (dungeon.get(p).kind != VoxelKind::Stone)
@@ -161,11 +176,11 @@ namespace meltdown
         return {std::clamp(position.x, -arena_limit, arena_limit), std::clamp(position.z, -arena_limit, arena_limit)};
     }
 
-    Vec Simulation::move_body(Vec position, Vec displacement, float radius) const
+    Vec Simulation::move_body(Vec position, Vec displacement, float radius, float foot_height) const
     {
         const int steps = std::max(1, static_cast<int>(std::ceil(displacement.length() / 0.15f)));
         for (int i = 0; i < steps; ++i)
-            position = constrain_walls(position + displacement * (1.0f / steps), radius);
+            position = constrain_walls(position + displacement * (1.0f / steps), radius, foot_height);
         return position;
     }
 
@@ -388,7 +403,8 @@ namespace meltdown
             block.yaw = 0;
             const float fraction = step / delta;
             if (step > 0 && std::find(block.hit_ids.begin(), block.hit_ids.end(), 0) == block.hit_ids.end() &&
-                block_contact(start, block.position, y_start, block.height, old_player,
+                block_contact(start, block.position, y_start - previous_height,
+                    block.height - (previous_height + (player_height - previous_height) * fraction), old_player,
                     old_player + (player - old_player) * fraction, 0.35f, 1.2f))
             {
                 block.hit_ids.push_back(0);
@@ -594,6 +610,10 @@ namespace meltdown
             spawn_enemy(0, {0, -2});
             spawn_enemy(0, {4, -3});
             spawn_enemy(0, {-3.5f, 1.3f});
+            drops.push_back({-1, GearKind::Cannon, {0.9f, -0.45f}});
+            drops.push_back({-2, GearKind::Shield, {-1.4f, -0.45f}});
+            drops.push_back({-3, GearKind::Cannon, {2.8f, -0.45f}});
+            drops.push_back({-4, GearKind::Shield, {-2.8f, -0.45f}});
         }
         else
         {
@@ -618,7 +638,46 @@ namespace meltdown
                 if (away.length() < separation)
                     candidate = enemy.position + (away.length() > 0.001f ? away.normalized() : Vec{1, 0}) * separation;
             }
-            player = move_body(player, candidate - player, 0.45f);
+            player = move_body(player, candidate - player, 0.45f, player_height);
+        }
+    }
+
+    void Simulation::update_jump(bool pressed, float delta)
+    {
+        previous_height = player_height;
+        if (pressed && player_height == 0)
+        {
+            jump_speed = 6;
+        }
+        if (player_height == 0 && jump_speed == 0)
+        {
+            return;
+        }
+        constexpr float gravity = 20;
+        float next = player_height + jump_speed * delta - 0.5f * gravity * delta * delta;
+        jump_speed -= gravity * delta;
+        if (next > player_height)
+        {
+            // Check the player's circular footprint against the underside of overhead stone.
+            constexpr float radius = 0.45f;
+            constexpr float body_height = 1.2f;
+            const auto lo = DungeonGrid::world_cell(player.x - radius, player_height + body_height, player.z - radius);
+            const auto hi = DungeonGrid::world_cell(player.x + radius, next + body_height, player.z + radius);
+            for (const auto cell : dungeon.occupied(lo, hi))
+            {
+                const Vec closest = {std::clamp(player.x, float(cell.x), cell.x + 1.0f),
+                    std::clamp(player.z, float(cell.z), cell.z + 1.0f)};
+                if ((closest - player).length() < radius && cell.y >= player_height + body_height - 0.0001f)
+                {
+                    next = std::min(next, cell.y - body_height);
+                    jump_speed = 0;
+                }
+            }
+        }
+        player_height = std::max(0.0f, next);
+        if (player_height == 0)
+        {
+            jump_speed = 0;
         }
     }
 
@@ -671,7 +730,81 @@ namespace meltdown
         ++hits;
         burst(enemy.position, enemy.hp <= 0 ? 8 : 3);
         if (enemy.hp <= 0)
+        {
             ++kills;
+            if (enemy.kind == 3 || enemy.kind == 4)
+            {
+                drops.push_back({enemy.id, enemy.kind == 3 ? GearKind::Cannon : GearKind::Shield, enemy.position});
+            }
+        }
+    }
+
+    const GearDrop *Simulation::nearby_drop() const
+    {
+        const GearDrop *nearest = nullptr;
+        float range = 1.5f;
+        for (const auto &drop : drops)
+        {
+            const float distance = (drop.position - player).length();
+            if (distance <= range && !wall_between(player, drop.position))
+            {
+                nearest = &drop;
+                range = distance;
+            }
+        }
+        return nearest;
+    }
+
+    void Simulation::update_gear(const Input &input, float delta)
+    {
+        gear_delay = std::max(0.0f, gear_delay - delta);
+        guard_time = std::max(0.0f, guard_time - delta);
+        if (input.pickup)
+        {
+            const auto *drop = nearby_drop();
+            if (drop)
+            {
+                gear = drop->kind;
+                drops.erase(drops.begin() + (drop - drops.data()));
+                int &rank = gear == GearKind::Cannon ? cannon_rank : shield_rank;
+                rank = std::min(2, rank + 1);
+                charges = gear == GearKind::Cannon ? 3 : 2;
+                guard_time = 0;
+                guard_hits = 0;
+                return;
+            }
+        }
+        if (!input.use_gear || charges <= 0 || gear_delay > 0 || dashing_this_tick || attack.pending)
+        {
+            return;
+        }
+        if (gear == GearKind::Shield)
+        {
+            if (guard_time > 0)
+            {
+                return;
+            }
+            guard_time = 0.9f;
+            guard_hits = shield_rank;
+        }
+        else if (gear == GearKind::Cannon)
+        {
+            const int shots = cannon_rank == 2 ? 3 : 1;
+            if (projectiles.size() + shots > 256)
+            {
+                return;
+            }
+            auto volley = std::make_shared<AttackRecord>();
+            volley->charged = true; // Friendly volley, no heat gain; one hit per enemy.
+            for (int i = 0; i < shots; ++i)
+            {
+                const float angle = (i - shots / 2) * pi / 12;
+                const Vec velocity = aim * (12 * std::cos(angle)) + Vec{-aim.z, aim.x} * (12 * std::sin(angle));
+                projectiles.push_back({next_id++, player, velocity, 0.85f, 0.16f, 16, volley});
+            }
+        }
+        --charges;
+        gear_delay = 0.25f;
     }
 
     void Simulation::damage_player(float damage)
@@ -852,6 +985,7 @@ namespace meltdown
                 continue;
             const Vec start = projectile.position;
             const Vec end = start + projectile.velocity * std::min(delta, projectile.life);
+            const float travel = std::min(delta, projectile.life) / delta;
             float nearest = 2;
             EnvironmentObject *obstacle = nullptr;
             Enemy *first = nullptr;
@@ -899,9 +1033,22 @@ namespace meltdown
                     projectile.life = 0;
                 }
             }
-            else if (circle_entry(start - old_player, end - player, {}, projectile.radius + 0.35f) < nearest)
+            else if (bullet_contact(start - old_player, end - (old_player + (player - old_player) * travel),
+                previous_height, previous_height + (player_height - previous_height) * travel, projectile.radius) < nearest)
             {
-                damage_player(projectile.damage);
+                if (guard_time > 0 && !dashing_this_tick && hurt_left <= 0 &&
+                    aim.dot(projectile.velocity.normalized()) < -0.5f)
+                {
+                    burst(player, 4);
+                    if (--guard_hits == 0)
+                    {
+                        guard_time = 0;
+                    }
+                }
+                else
+                {
+                    damage_player(projectile.damage);
+                }
                 projectile.life = 0;
                 obstacle = nullptr;
                 hit_voxel = false;
@@ -1001,9 +1148,11 @@ namespace meltdown
         const float dash_time = std::min(dash_left, delta);
         dashing_this_tick = dash_time > 0;
         const Vec old_player = player;
+        update_jump(input.jump, delta);
         move_player(dash_direction * (15.0f * dash_time) +
             input.move.normalized() * (5.0f * (delta - dash_time)));
         dash_left = std::max(0.0f, dash_left - delta);
+        update_gear(input, delta);
         update_environment(delta);
         update_dungeon(delta);
         if (cooldown <= 0 && dash_time == 0 && !finished && (input.light || input.heavy))

@@ -22,7 +22,10 @@ namespace godot
 
         meltdown::Simulation simulation;
         Camera3D *camera = nullptr;
-        Vector3 camera_offset;
+        Transform3D camera_home;
+        double orbit_yaw = 0;
+        bool mouse_captured = false;
+        Label *aim_marker = nullptr;
         Node3D *player = nullptr;
         Node3D *weapon_pivot = nullptr;
         MeshInstance3D *attack_mesh = nullptr;
@@ -30,6 +33,11 @@ namespace godot
         Label *message = nullptr;
         Label *center_message = nullptr;
         Label *skills = nullptr;
+        Label *gear_hint = nullptr;
+        MeshInstance3D *held_cannon = nullptr;
+        MeshInstance3D *held_shield = nullptr;
+        std::map<int, MeshInstance3D *> drop_meshes;
+        void present_gear();
         Label *enemy_direction = nullptr;
         Node *heat_bar = nullptr;
         Node *hp_bar = nullptr;
@@ -121,8 +129,6 @@ namespace godot
         bool practice = false;
         bool paused = false;
         bool muted = false;
-        Vector2 pointer_position;
-        bool pointer_seen = false;
         AudioStreamPlayer *swing_audio = nullptr;
         AudioStreamPlayer *hit_audio = nullptr;
         Ref<AudioStreamWAV> swing_sound;
@@ -132,6 +138,8 @@ namespace godot
         Ref<AudioStreamWAV> cooling_sound;
         Ref<AudioStreamWAV> warning_sound;
         void setup_input();
+        void update_camera();
+        void capture_mouse(bool capture);
         void present();
         void present_player();
         void present_enemies();

@@ -1,6 +1,6 @@
 # AGENTS.md — MELTDOWN 프로젝트 개발 지침
 
-- 문서 기준: v0.2.4 / 2026-11-29
+- 문서 기준: v0.3.3 / 2026-11-29
 - 대상: 기존 Godot C++ GDExtension 프로젝트 `Project_Empty`
 
 ## 1. 작업 시작 전
@@ -63,11 +63,19 @@
 
 ## 5. 첫 작업 권장 요청
 
-**현재 진행 상태(구현 v0.2.0):** Gate A와 1m 복셀 바닥·파괴 벽 3개·기둥 4개를 구현 및 자동 검증했다. `scenes/meltdown.tscn`이 기본 실행 씬이다. `cpp/src/dungeon_grid.*`는 8m 청크 데이터/질의/연결, `meltdown_dungeon.cpp`는 Simulation의 던전 규칙, `meltdown_dungeon_view.cpp`는 MeltdownArena의 청크 표현이다. 기존 `meltdown_sim.*` 전투와 `meltdown_arena.*` Godot 연결을 유지한다. 환경의 Material/PackedScene/AudioStream 교체 계약은 TECH_DESIGN에 기록한다. 이전 배관/벽, `scenes/main.tscn` 프레임워크와 매끈한 지형의 복셀 데모는 보존했다. 다음 작업은 ROADMAP의 실제 검증 기록과 미완료 Gate를 기준으로 정하며, 자동 입력 재생을 사람의 재미 평가로 간주하지 않는다.
+**현재 진행 상태(구현 v0.3.2)**
 
-> 루트의 AGENTS.md와 연결된 기획 문서 4개를 읽어라. Project_Empty의 현재 Godot C++ GDExtension 구조를 조사하고 기존 코드 및 설정을 보존하면서 MELTDOWN Gate A부터 구현하라. 기본 메시를 사용하여 오른쪽 위 전방 시점의 원근 카메라, WASD, 마우스 조준, 좌클릭/우클릭 공격, Space 회피와 고정 표적 피해를 검증하라. 실제 빌드와 플레이 테스트를 가능한 범위에서 수행하고 ROADMAP.md에 결과를 기록하라. 큰 기능을 한꺼번에 추가하지 말고 확인된 범위와 다음 작업을 보고하라.
+기본 실행 씬은 `scenes/meltdown.tscn`이다. 1m 복셀 던전과 파괴 벽 3개·기둥 4개 위에서 적 장비 획득·교체·숙련, Shift 대시, Space 점프를 플레이할 수 있다. 마우스 좌우로 어깨 카메라를 수평 회전하며 W 이동과 조준은 그 전방을 따른다.
+
+전투와 장비 규칙은 `meltdown_sim.*`, 입력과 시점은 `meltdown_arena.*`에서 관리한다. `dungeon_grid.*`는 8m 청크와 셀 연결, `meltdown_dungeon.cpp`는 던전 규칙, `meltdown_dungeon_view.cpp`는 청크 표현을 담당한다. 캐릭터·환경 외형 교체 계약은 TECH_DESIGN을 참고한다. 맵·적 배치 편집은 후속 기획이며, 다음 작업은 ROADMAP의 미완료 Gate에서 정한다.
+
+> 루트의 AGENTS.md와 연결된 기획 문서 4개를 읽어라. Project_Empty의 현재 Godot C++ GDExtension 구조를 조사하고 기존 코드 및 설정을 보존하면서 MELTDOWN Gate A부터 구현하라. 기본 메시를 사용하여 오른쪽 위 전방 시점의 원근 카메라, 마우스 좌우 Y축 회전, 화면 기준 WASD와 전방 조준, 좌클릭/우클릭 공격, Shift 대시·Space 점프와 고정 표적 피해를 검증하라. 실제 빌드와 플레이 테스트를 가능한 범위에서 수행하고 ROADMAP.md에 결과를 기록하라. 큰 기능을 한꺼번에 추가하지 말고 확인된 범위와 다음 작업을 보고하라.
 
 ## 6. 변경 이력
+
+- v0.3.3 / 2026-11-29: 다음 작업을 시작할 때 참고할 구현 현황과 코드 위치를 v0.3.2 기준으로 갱신했다.
+- v0.3.2 / 2026-11-29: 마우스 좌우 회전과 카메라 전방을 따르는 이동·조준을 반영했다.
+- v0.3.1 / 2026-11-29: 조작 기준을 Shift 대시와 Space 점프로 갱신.
 
 - v0.2.4 / 2026-11-29: 현재 시점은 오른쪽 위에서 전방을 보는 고정 방향 추적 카메라다. 맵 편집과 웨이브 배치 분리는 후속 기획으로 기록했다.
 

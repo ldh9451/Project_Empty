@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Mouse = preload("res://tests/meltdown_mouse.gd")
+
 var game: Node3D
 var failures := 0
 
@@ -19,17 +21,21 @@ func capture(name: String) -> void:
     check(error == OK, "Feedback screenshot saves")
 
 func charge_heat(amount: float) -> void:
-    var camera: Camera3D = game.get_node("Camera")
     for frame in 400:
         if game.get_snapshot().heat >= amount:
             break
-        var mouse := InputEventMouseMotion.new()
-        mouse.position = camera.unproject_position(Vector3(0, 0, -2))
-        root.push_input(mouse, true)
+        Mouse.aim_at(game, Vector3(0, 0, -2))
         Input.action_press("md_heavy")
         await process_frame
     Input.action_release("md_heavy")
     check(game.get_snapshot().heat >= amount, "Training strikes supply heat through real input")
+
+func tap_gear_action(action: String) -> void:
+    Input.action_press(action)
+    await process_frame
+    await process_frame
+    Input.action_release(action)
+    await process_frame
 
 func run() -> void:
     game = load("res://scenes/meltdown.tscn").instantiate()
@@ -38,6 +44,24 @@ func run() -> void:
     game.set_muted(true)
     await process_frame
     await capture("camera")
+    check(game.get_node("HUD/Gear").text.contains("[F] TAKE CANNON"), "Nearest gear is named before taking it")
+    await tap_gear_action("md_pickup")
+    check(game.get_node("Player/Loadout/Cannon").visible and game.get_snapshot().gear_charges == 3,
+        "Taking the barrel equips its mesh and three shots")
+    await tap_gear_action("md_use_gear")
+    check(game.get_snapshot().gear_charges == 2 and game.get_snapshot().projectiles > 0,
+        "Using the barrel fires a shot")
+    await tap_gear_action("md_pickup")
+    check(game.get_node("Player/Loadout/Shield").visible and not game.get_node("Player/Loadout/Cannon").visible,
+        "Picking up the plate swaps held models")
+    for frame in 18:
+        await process_frame
+    await tap_gear_action("md_use_gear")
+    check(game.get_snapshot().guard_time > 0 and game.get_node("HUD/Gear").text.contains("GUARDING"),
+        "Guard stance is active and shown in HUD")
+    await capture("gear-guard")
+    game.restart()
+    check(game.get_snapshot().gear == 0 and game.get_snapshot().gear_drops == 4, "Restart restores practice loadout")
     await charge_heat(40)
     Input.action_press("md_vent")
     await process_frame

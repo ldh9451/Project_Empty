@@ -293,8 +293,128 @@ void pillar_tests()
     }
 }
 
+void gear_tests()
+{
+    using namespace meltdown;
+    Simulation game;
+    game.reset();
+    game.drops.clear();
+    game.enemies.clear();
+    Input pickup;
+    pickup.pickup = true;
+    Input use;
+    use.use_gear = true;
+    Input strike;
+    strike.light = true;
+    auto defeat = [&](int kind, int id)
+    {
+        Enemy enemy;
+        enemy.kind = kind;
+        enemy.id = id;
+        enemy.hp = 1;
+        enemy.position = {0, -1};
+        game.enemies.push_back(enemy);
+        game.cooldown = 0;
+        for (int tick = 0; tick < 10 && game.enemies.back().hp > 0; ++tick)
+        {
+            game.tick(0.02f, strike);
+        }
+    };
+    defeat(3, 101);
+    check(game.drops.size() == 1 && game.gear == GearKind::None, "Gunner drops its barrel without auto-equipping");
+    game.player = {0, 3};
+    game.tick(0.02f, pickup);
+    check(game.drops.size() == 1, "Pickup requires proximity");
+    game.player = {};
+    game.tick(0.02f, pickup);
+    check(game.gear == GearKind::Cannon && game.charges == 3 && game.cannon_rank == 1, "Collect barrel");
+    const float heat = game.heat.value;
+    Enemy dummy;
+    dummy.id = 102;
+    dummy.position = {0, -2};
+    game.enemies.push_back(dummy);
+    game.tick(0.02f, use);
+    for (int i = 0; i < 15; ++i)
+    {
+        game.tick(0.02f, {});
+    }
+    check(game.charges == 2 && game.enemies.back().hp == 84 && game.heat.value == heat,
+        "Single cannon round hits once without heat");
+    defeat(4, 103);
+    game.tick(0.02f, pickup);
+    check(game.gear == GearKind::Shield && game.shield_rank == 1 && game.charges == 2,
+        "Brute drop replaces partially loaded cannon");
+    game.projectiles.push_back({201, {0, -0.7f}, {0, 12}, 1});
+    game.tick(0.02f, use);
+    check(game.hp == 100 && game.guard_time == 0 && game.charges == 1, "Shield blocks one frontal bullet");
+    for (int i = 0; i < 15; ++i)
+    {
+        game.tick(0.02f, {});
+    }
+    game.projectiles.push_back({202, {0, 0.7f}, {0, -12}, 1});
+    game.tick(0.02f, use);
+    check(game.hp == 92 && game.charges == 0, "Guard exposes the player's back");
+    defeat(3, 104);
+    game.tick(0.02f, pickup);
+    check(game.cannon_rank == 2 && game.shield_rank == 1 && game.charges == 3 && game.guard_time == 0,
+        "Reacquiring barrel preserves mastery across swaps and cancels guard");
+    for (int i = 0; i < 15; ++i)
+    {
+        game.tick(0.02f, {});
+    }
+    game.tick(0.02f, use);
+    check(game.projectiles.size() == 3 && game.charges == 2, "Mastered cannon fires three projectiles per charge");
+    defeat(4, 105);
+    game.tick(0.02f, pickup);
+    for (int i = 0; i < 30; ++i)
+    {
+        game.tick(0.02f, {});
+    }
+    game.projectiles.push_back({203, {0, -0.7f}, {0, 12}, 1});
+    game.projectiles.push_back({204, {0, -0.7f}, {0, 12}, 1});
+    const float guarded_hp = game.hp;
+    game.tick(0.02f, use);
+    check(game.shield_rank == 2 && game.charges == 1 && game.guard_hits == 0 && game.hp == guarded_hp,
+        "Mastered shield blocks two incoming projectiles for one charge");
+    game.reset(false);
+    check(game.drops.empty() && game.gear == GearKind::None && game.cannon_rank == 0 && game.shield_rank == 0,
+        "New combat run resets gear and both masteries");
+}
+
+void jump_tests()
+{
+    using namespace meltdown;
+    Simulation game;
+    game.reset();
+    game.enemies.clear();
+    Input jump;
+    jump.jump = true;
+    game.tick(0.1f, jump);
+    game.tick(0.1f, {});
+    game.tick(0.1f, jump);
+    check(std::abs(game.player_height - 0.9f) < 0.001f && game.dash_cooldown == 0,
+        "Second press in air does not reset ascent or spend the dash");
+    game.projectiles.push_back({301, {0, -1}, {0, 20}, 1});
+    game.tick(0.1f, {});
+    check(game.hp == 100 && !game.projectiles.empty(), "Low projectile passes under the airborne player");
+    game.tick(0.1f, {});
+    game.projectiles.push_back({302, {0, -1}, {0, 20}, 1});
+    game.tick(0.1f, {});
+    game.tick(0.01f, {});
+    check(game.player_height == 0 && game.hp == 92, "Descending player can be hit and lands on the ground");
+    game.dungeon.set({0, 2, 0}, {VoxelKind::Stone});
+    game.tick(0.1f, jump);
+    game.tick(0.1f, {});
+    game.tick(0.1f, {});
+    check(game.player_height <= 0.801f, "Player's head stops at a low voxel ceiling");
+    game.reset();
+    check(game.player_height == 0, "Restart during a jump grounds the player");
+}
+
 int main()
 {
+    jump_tests();
+    gear_tests();
     dungeon_tests();
     pillar_tests();
     environment_tests();

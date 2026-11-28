@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Mouse = preload("res://tests/meltdown_mouse.gd")
+
 var game: Node3D
 var failures := 0
 const ACTIONS = ["md_left", "md_right", "md_forward", "md_back", "md_light", "md_heavy", "md_dodge", "md_vent", "md_overdrive", "md_upgrade_1", "md_upgrade_2", "md_upgrade_3"]
@@ -27,10 +29,7 @@ func drive(state: Dictionary, run_index: int) -> void:
     if target.is_empty():
         return
     var camera: Camera3D = game.get_node("Camera")
-    var mouse := InputEventMouseMotion.new()
-    mouse.position = camera.unproject_position(target.position)
-    mouse.global_position = mouse.position
-    root.push_input(mouse, true)
+    Mouse.aim_at(game, target.position)
     var direction: Vector3 = (target.position - position).normalized()
     var retreat: bool = target.warning and nearest < 2.0
     if retreat:
