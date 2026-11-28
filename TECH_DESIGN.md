@@ -1,6 +1,6 @@
 # MELTDOWN — 기술 설계
 
-- 버전: v0.2.3 / 2026-11-26
+- 버전: v0.2.7 / 2026-11-29
 - 상태: 기존 빌드 조사, 순수 C++ 전투 및 Godot 연결 구현, Windows Debug/Release DLL 빌드와 Debug 실행 검증.
 - 참조: [GAME_DESIGN.md](GAME_DESIGN.md), [COMBAT_DESIGN.md](COMBAT_DESIGN.md), [ROADMAP.md](ROADMAP.md)
 
@@ -26,7 +26,7 @@
 | `cpp/src/meltdown_dungeon.cpp` | Simulation의 던전 배치·셀 피해·붕괴 전조/낙하 전환·착지 예상. 새 등록 클래스 없음 |
 | `cpp/src/meltdown_dungeon_view.cpp` | MeltdownArena의 변경 청크별 노출 면 생성 및 교체 가능한 지형 Material 연결 |
 | `tests/dungeon_grid_test.h`, `tests/meltdown_dungeon_test.gd` | 음수/경계/충돌/연결·모델 전투, 실제 입력·GPU·표현 교체·먼 청크 보존·복원 |
-| `scenes/meltdown.tscn` | 직교 카메라, 조명/환경, HUD와 실제 게임 루트. 프로젝트 기본 실행 씬 |
+| `scenes/meltdown.tscn` | 원근 추적 카메라, 조명/환경, HUD와 실제 게임 루트. 프로젝트 기본 실행 씬 |
 | `scenes/environment/*.tscn`, `*_visual.gd` | 기본/대체 기둥 블록과 이전 배관·벽 표현. 메시/균열/재질 전용, 피해·중력·충돌 규칙 없음 |
 | `tests/meltdown_environment_test.gd` | 실제 입력의 기둥 손상/낙하/양쪽 피해/통과/복원 및 두 외형 비교. `-- capture`로 GPU 캡처 |
 | `tests/meltdown_sim_test.cpp` | 순수 C++ 상태·충돌·공격 테스트, 사망/클리어/강화/재시작 및 결정적 봇 실행 |
@@ -90,11 +90,10 @@ Main (Node3D)
 │   ├── ProjectileContainer (Node3D)
 │   └── EffectContainer (Node3D)
 ├── ArenaDirector
-├── Player (CharacterBody3D)
-│   ├── CollisionShape3D
+├── Player (Node3D, 판정은 C++ 모델)
 │   ├── VisualRoot (Node3D)
-│   │   ├── BodyMesh
-│   │   └── WeaponPivot / WeaponMesh
+│   │   ├── FeedbackMesh
+│   │   └── WeaponPivot / Weapon
 │   └── Combat / Hit feedback (필요한 노드만)
 ├── CameraRig (Node3D)
 │   └── Camera3D
@@ -105,9 +104,9 @@ Main (Node3D)
     └── ResultPanel
 ```
 
-카메라는 고정 회전의 쿼터뷰, 직교 투영 우선. 지면과 전투 범위가 잘 보이면 원근 투영도 가능하다. WASD는 카메라 지면 방향을 기준으로 변환하고, 마우스는 카메라 광선과 지면 평면의 교점으로 조준한다. 대시와 이동은 XZ 평면 중심이며 Y는 고정 또는 제한한다.
+WASD는 카메라 지면 방향을 기준으로 변환하고, 마우스는 카메라 광선과 지면 평면의 교점으로 조준한다. 대시와 이동은 XZ 평면 중심이며 Y는 고정 또는 제한한다.
 
-현재 실제 Player는 Node3D 아래의 기본 메시와 WeaponPivot이다. 평면 아레나에서는 CharacterBody3D/Jolt 충돌 대신 모델의 원형 몸체·분할 이동·선분 충돌을 사용한다. v0.2.0에서는 1m 셀 충돌과 평면 격자 우회를 추가했다. 고저차/임의 회전 구조물/다층 내비게이션은 지원하지 않는다. 카메라는 고정 각도의 **플레이어 추적 직교 카메라**이며 size=20이다. 플레이어 위치에 초기 카메라 오프셋을 더해 매 물리 틱 갱신한다. 조준은 해당 틱 이동 전 화면의 광선을 사용하고, 이동 후 표현 단계에서 카메라를 동기화한다. 경계에서도 동일한 오프셋을 유지하며, 재시작 때 원점으로 복귀한다. 적·투사체·파편 노드는 모델 ID와 연결하여 생성/삭제하며 queue_free를 사용한다. 모델 컨테이너는 순회 후 삭제한다.
+현재 실제 Player는 Node3D 아래의 기본 메시와 WeaponPivot이다. 평면 아레나에서는 CharacterBody3D/Jolt 충돌 대신 모델의 원형 몸체·분할 이동·선분 충돌을 사용한다. v0.2.0에서는 1m 셀 충돌과 평면 격자 우회를 추가했다. 고저차/임의 회전 구조물/다층 내비게이션은 지원하지 않는다. 카메라는 고정 각도의 플레이어 추적 원근 카메라다. 씬 기준 오프셋 (1.25, 2.75, 5.9)m, 회전 (-14°, 4°, 0°), 수직 FOV 50°로 설정했다. 플레이어 위치에 초기 카메라 오프셋을 더해 매 물리 틱 갱신한다. 조준은 해당 틱 이동 전 화면의 광선을 사용하고, 이동 후 표현 단계에서 카메라를 동기화한다. 경계에서도 동일한 오프셋을 유지하며, 재시작 때 원점으로 복귀한다. 적·투사체·파편 노드는 모델 ID와 연결하여 생성/삭제하며 queue_free를 사용한다. 모델 컨테이너는 순회 후 삭제한다.
 
 `meltdown_sim.h`의 `arena_half_size=24`, `arena_limit=23`을 바닥·그리드·외곽선·이동·스폰·탄환 수명의 공통 기준으로 쓴다. 맵을 넓힌 뒤 옛 ±12m에서 탄환이 사라지는 문제를 방지한다. 적 스폰은 현재 플레이어 위치 기준이며 9개 중앙/변/모서리 위치에서 안전 거리와 경계 조건을 테스트한다.
 
@@ -181,13 +180,31 @@ v0.2.2에서 작은 복셀 샘플 생성기/시각 스크립트/셰이더/씬 6�
 - `scenes/meltdown.tscn`은 선형 톤매핑, 보라색 배경/주변광, Sun 에너지 1.0을 사용한다. 환경 상태별 재질과 공격 전조 외의 전투 수치는 유지한다.
 - 카메라 자식 `InkOutline`은 `ink_outline.gdshader`의 화면 색/깊이를 읽는 QuadMesh다. reverse-Z 깊이를 view 공간으로 복원한 뒤 이웃 4픽셀과의 차이를 비교한다. 기본 두께 1px, 깊이 경계 0.16m, 잉크 혼합 0.85다. 깊이 경계 기반이므로 같은 깊이의 재질 경계/모든 면 경사를 검출하는 방식은 아니다.
 - `render_priority=-128`, 깊이 쓰기/검사 비활성화로 불투명 씬 윤곽을 먼저 합성하고 반투명 전조·기술 효과와 Canvas HUD를 이후 표시한다. `width_pixels=0` 또는 노드 숨김으로 윤곽만 비교할 수 있다. 프로젝트 전역 설정이나 다른 데모 씬은 바꾸지 않는다.
-- `tests/meltdown_render_test.gd`는 GPU에서 정지한 동일 장면의 윤곽 0/1px 화면을 비교한다. 제한된 실루엣 픽셀 변화, HUD 영역 불변, 모델 스냅샷 불변, 카메라 크기 유지와 PNG 저장을 검사한다. headless에서는 실행하지 않는다. Q/E와 붕괴는 기존 GPU 테스트로 별도 검증한다.
+- `tests/meltdown_render_test.gd`는 GPU에서 정지한 동일 장면의 윤곽 0/1px 화면을 비교한다. 제한된 실루엣 픽셀 변화, HUD 영역 불변, 모델 스냅샷 불변, PNG 저장을 검사한다. headless에서는 실행하지 않는다. Q/E와 붕괴는 기존 GPU 테스트로 별도 검증한다.
 
 - 기본 적은 단순 메시 조합 + HP 기반 외형 변화 + 사망 파편으로 구현한다.
 - 중장갑형은 6~12개 안팎의 외부 장갑 조각을 별도 시각 파츠로 배치하고, HP 임계값에 따라 일부를 숨기거나 떨어뜨린다. 이 수치는 시작 제안이다.
 - 실제 이동/피격 콜라이더는 단순한 대표 형태로 유지한다. HP 기반 장갑 탈락은 초기에는 시각적 효과이며 별도 장갑 내구도를 강제하지 않는다.
 - 파편은 GPUParticles3D, MultiMesh 또는 소수의 경량 메시로 처리한다. 수명과 동시 활성 개수에 상한을 둔다. 적마다 수십 개 RigidBody3D를 생성하지 않는다.
-- 캐릭터 모델은 VisualRoot 아래에서 교체할 수 있게 유지한다. 메시 교체가 공격 로직을 바꾸지 않아야 한다.
+### 플레이어·적 모델 교체
+
+1. Godot에서 `scenes/meltdown.tscn`을 열고 루트 **Meltdown**을 선택한다. 인스펙터의 해당 Visual 속성에 새 PackedScene을 넣고 저장한 뒤 F5로 실행한다. 실행 중 속성을 바꾸는 경우에는 다음 한 판 초기화 또는 연습장 전환 때 적용된다.
+2. 기본 씬은 `scenes/actors/`에 있다. 예를 들어 사격형은 `forge_gunner.tscn`을 복제한 뒤 모델만 바꾸고 **Forge Gunner Visual**에 지정한다. 같은 방법으로 플레이어, 연습 표적, 추적형(Spark Hound), 방사형(Blast Node), 중장갑형(Molten Brute)을 각각 교체한다.
+3. 기본 규격은 Node3D 루트, 발밑 원점, +Y 위쪽, −Z 전방, 1단위당 1m다. 가져온 모델은 빈 Node3D 아래에 넣어 높이·크기·방향을 맞춘다. 몸체, 체력바, 바닥 전조를 보고 모양과 실제 공격 범위가 잘 맞는지 확인한다.
+
+| 선택 노드 (외형 루트 기준) | 게임에서 적용하는 표현 |
+|---|---|
+| `FeedbackMesh` (MeshInstance3D) | 플레이어는 열·피격·회피 색을 이 메시에 입힌다. 원본 재질을 유지할 모델에는 작은 발광 부위만 이 이름으로 둔다. 생략하면 게임이 열 표시용 도형을 붙인다. 적은 전조·피격 때 이 메시를 잠깐 착색한 뒤 원래 재질로 복구한다. 생략하면 체력바가 해당 색을 표시한다. |
+| `WeaponPivot/Weapon` (플레이어, Node3D) | 기본 회전이 0인 피벗이 조준 방향 기준으로 검을 휘두른다. 자식 Weapon의 원래 크기를 기준으로 오버드라이브 때 확대한다. 최종 무기의 모양·위치·회전 보정은 자식에서 편집한다. |
+| `Armor0` ~ `Armor7` (중장갑형, Node3D) | 지정된 파츠가 체력 단계에 따라 숨겨진다. 총 HP·피해는 C++ 모델에서 결정한다. |
+
+어떤 선택 노드도 없는 Node3D 씬을 연결할 수 있다. 빈 슬롯이나 Node3D가 아닌 루트에는 기본 상자를 표시한다. 체력바·바닥 전조·Q 충격파·E 코어와 타이머 링은 아레나가 소유한다. 외형 씬은 메시와 표현만 담는다. 콜라이더·입력·피해 처리를 추가하지 않는다. 애니메이션 클립이나 스켈레톤 본 매핑은 실제 리깅 자산을 도입할 때 정한다.
+
+### 맵·웨이브 배치 편집 (후속 설계)
+
+현재 `Simulation::create_dungeon()`이 바닥과 벽 3구간을 만들고 `create_environment()`가 기둥 4개의 위치와 붕괴 방향을 정한다. 배관/장갑벽은 기존 교체용 씬이다. `spawn_wave()`는 5×4 수량표와 플레이어 주변 8.5m 후보로 실전 적을 생성하며, 연습장에서는 `reset()`이 고정 표적 3개를 배치한다.
+
+향후 맵 씬에는 1m 격자 기준 벽 시작점·길이·높이·방향, 함정 종류·위치·방향, 이름 있는 스폰 지점을 두는 안을 검토한다. 웨이브 리소스는 적 종류·수와 해당 지점을 참조한다. 예를 들어 2웨이브 사격형 2마리를 북쪽 입구에 연결한다. 재시작 시 배치 데이터를 읽어 C++ 시뮬레이션의 초기 지형과 스폰을 구성하는 것이 목표다.
 
 ## 7. 데이터/리소스
 
@@ -253,6 +270,7 @@ $meltdownGodot = Join-Path $env:USERPROFILE 'Downloads\Godot_v4.7.2-stable_win64
 & $meltdownGodot --path .
 & $meltdownGodot --headless --path . --script tests/meltdown_scene_test.gd
 & $meltdownGodot --headless --path . --fixed-fps 60 --script tests/meltdown_playthrough.gd
+& $meltdownGodot --headless --path . --fixed-fps 60 --script tests/meltdown_actor_visual_test.gd
 & $meltdownGodot --headless --path . --fixed-fps 60 --script tests/meltdown_feedback_test.gd
 & $meltdownGodot --headless --path . --fixed-fps 60 --script tests/meltdown_environment_test.gd
 & $meltdownGodot --path . --fixed-fps 60 --disable-vsync --script tests/meltdown_environment_test.gd -- capture
@@ -273,6 +291,10 @@ $meltdownGodot = Join-Path $env:USERPROFILE 'Downloads\Godot_v4.7.2-stable_win64
 
 Release DLL은 빌드했고, 실행 검증에는 Godot 에디터 실행 파일이 선택하는 Debug DLL을 사용했다. 별도 Release 배포 EXE/PCK 생성 및 실행은 미실시다. 검증 수치와 후속 작업은 ROADMAP에 기록한다.
 
+- v0.2.7 / 2026-11-29: 캐릭터·적의 외형 슬롯 6개와 기본 씬, 교체 규격과 전투 재생 검사를 기록했다.
+- v0.2.6 / 2026-11-29: 전방 어깨 시점의 거리와 하향각을 미세 조정했다.
+- v0.2.5 / 2026-11-29: 전방 카메라의 거리·높이·각도 조정과 검증을 반영했다.
+- v0.2.4 / 2026-11-29: 원근 추적 시점과 조준/후방 적 안내를 반영하고 배치 편집 설계안을 기록.
 - v0.2.3 / 2026-11-26: 교체 가능한 석재 팔레트/단계 명암/표면 무늬, 깊이 윤곽 패스와 GPU 비교 테스트 추가. 기존 빌드·모델 유지.
 - v0.2.2 / 2026-11-26: 작은 복셀 샘플과 전용 속성 제거, 기본 1m 표현/두 외형 회귀 테스트 복원. 기존 빌드와 모델 유지.
 - v0.2.1 / 2026-11-26: 0.125m 외형 생성/공유 메시, 첫 기둥 전용 교체 속성, 고정 바닥 샘플과 모델 동일성 검증을 기록. 전투 모델·카메라·빌드 설정 변경 없음.

@@ -40,14 +40,13 @@ func run() -> void:
             var difference := maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b)))
             if difference > 0.02:
                 changed += 1
-                if Rect2i(28, 22, 200, 111).has_point(Vector2i(x, y)):
+                if Rect2i(30, 124, 196, 7).has_point(Vector2i(x, y)):
                     hud_changed += 1
     check(changed > 500 and changed < ink.get_width() * ink.get_height() / 10,
         "Outline affects a limited set of silhouette pixels")
     check(hud_changed == 0, "Outline leaves the HUD region unchanged")
     check(state == game.get_snapshot(), "Presentation toggle preserves simulation state")
-    check(camera.size == 20.0, "Existing camera scale is preserved")
-    check(ink.save_png("res://cpp/.cache/meltdown-v023-style.png") == OK, "Style capture saves")
+    check(ink.save_png("res://cpp/.cache/meltdown-v026-camera.png") == OK, "Camera capture saves")
     print("OUTLINE_PIXELS: changed=%d hud_changed=%d" % [changed, hud_changed])
     paused = false
     game.queue_free()

@@ -21,12 +21,15 @@ func run() -> void:
     game.set_training(true)
     await physics_frame
     await physics_frame
-    check(game.get_node("Camera").is_current(), "Quarter-view camera is active")
+    check(game.get_node("Camera").is_current(), "Player camera is active")
     check(game.get_snapshot().enemy_count == 3, "Combat and pillar training targets spawn")
     var start: Vector3 = game.get_snapshot().player
     var camera: Camera3D = game.get_node("Camera")
     var camera_offset := camera.position - start
-    check(is_equal_approx(camera.size, 20.0), "Closer orthographic framing")
+    var anchor := camera.unproject_position(start) / root.get_visible_rect().size
+    check(camera.projection == Camera3D.PROJECTION_PERSPECTIVE and camera_offset.x > 0 and
+        anchor.x < 0.5 and anchor.x > 0.3 and anchor.y > 0.55 and anchor.y < 0.8,
+        "Right shoulder framing leaves room in front of the player")
     Input.action_press("md_right")
     for i in 30:
         await physics_frame

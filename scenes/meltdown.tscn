@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="GDExtension" path="res://bin/project_h.gdextension" id="1_extension"]
 [ext_resource type="PackedScene" path="res://scenes/environment/pressure_pipe.tscn" id="2_pipe"]
@@ -6,6 +6,12 @@
 [ext_resource type="PackedScene" path="res://scenes/environment/pillar_block.tscn" id="4_block"]
 [ext_resource type="Shader" path="res://scenes/environment/dungeon_stone.gdshader" id="5_dungeon"]
 [ext_resource type="Shader" path="res://scenes/environment/ink_outline.gdshader" id="6_ink"]
+[ext_resource type="PackedScene" path="res://scenes/actors/training_target.tscn" id="actor0"]
+[ext_resource type="PackedScene" path="res://scenes/actors/spark_hound.tscn" id="actor1"]
+[ext_resource type="PackedScene" path="res://scenes/actors/blast_node.tscn" id="actor2"]
+[ext_resource type="PackedScene" path="res://scenes/actors/forge_gunner.tscn" id="actor3"]
+[ext_resource type="PackedScene" path="res://scenes/actors/molten_brute.tscn" id="actor4"]
+[ext_resource type="PackedScene" path="res://scenes/actors/player.tscn" id="actor5"]
 
 [sub_resource type="ShaderMaterial" id="Ink_material"]
 render_priority = -128
@@ -35,16 +41,22 @@ bg_color = Color(0.96, 0.42, 0.14, 1)
 bg_color = Color(0.33, 0.77, 0.86, 1)
 
 [node name="Meltdown" type="MeltdownArena"]
+training_target_visual = ExtResource("actor0")
+spark_hound_visual = ExtResource("actor1")
+blast_node_visual = ExtResource("actor2")
+forge_gunner_visual = ExtResource("actor3")
+molten_brute_visual = ExtResource("actor4")
+player_visual = ExtResource("actor5")
 pipe_visual = ExtResource("2_pipe")
 wall_visual = ExtResource("3_wall")
 pillar_block_visual = ExtResource("4_block")
 dungeon_material = SubResource("Dungeon_material")
 
 [node name="Camera" type="Camera3D" parent="."]
-position = Vector3(12, 19.8, 16)
-rotation_degrees = Vector3(-44.7, 36.87, 0)
-projection = 1
-size = 20.0
+position = Vector3(1.25, 2.75, 5.9)
+rotation_degrees = Vector3(-14, 4, 0)
+projection = 0
+fov = 50.0
 current = true
 
 [node name="InkOutline" type="MeshInstance3D" parent="Camera"]

@@ -66,6 +66,15 @@ namespace
 void MeltdownArena::_bind_methods()
 {
     ClassDB::bind_method(D_METHOD("get_snapshot"), &MeltdownArena::get_snapshot);
+    ClassDB::bind_method(D_METHOD("set_actor_visual", "slot", "scene"), &MeltdownArena::set_actor_visual);
+    ClassDB::bind_method(D_METHOD("get_actor_visual", "slot"), &MeltdownArena::get_actor_visual);
+    const char *slots[] = {"training_target_visual", "spark_hound_visual", "blast_node_visual",
+        "forge_gunner_visual", "molten_brute_visual", "player_visual"};
+    for (int slot = 0; slot <= player_slot; ++slot)
+    {
+        ADD_PROPERTYI(PropertyInfo(Variant::OBJECT, slots[slot], PROPERTY_HINT_RESOURCE_TYPE, "PackedScene"),
+            "set_actor_visual", "get_actor_visual", slot);
+    }
     ClassDB::bind_method(D_METHOD("set_dungeon_material", "material"), &MeltdownArena::set_dungeon_material);
     ClassDB::bind_method(D_METHOD("get_dungeon_material"), &MeltdownArena::get_dungeon_material);
     ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "dungeon_material", PROPERTY_HINT_RESOURCE_TYPE, "Material"),
@@ -260,10 +269,6 @@ void MeltdownArena::_ready()
     player = memnew(Node3D);
     player->set_name("Player");
     add_child(player);
-    player_body = box(player, Vector3(0, 0.65, 0), Vector3(0.65, 1.1, 0.65), player_material);
-    weapon_pivot = memnew(Node3D);
-    player->add_child(weapon_pivot);
-    weapon = box(weapon_pivot, Vector3(0.52, 0.75, -0.5), Vector3(0.16, 0.18, 1.4), white);
     heat_core = box(player, Vector3(0, 1.3, 0), Vector3(0.22, 0.8, 0.22), white);
     heat_core->set_name("OverdriveCore");
     attack_mesh = memnew(MeshInstance3D);
@@ -347,13 +352,17 @@ void MeltdownArena::restart()
         if (trail.mesh)
             trail.mesh->hide();
     }
-    for (const auto &entry : enemy_meshes)
-        entry.second->queue_free();
-    enemy_meshes.clear();
-    health_meshes.clear();
-    for (const auto &entry : warning_meshes)
-        entry.second->queue_free();
-    warning_meshes.clear();
+    for (const auto &entry : enemy_visuals)
+    {
+        entry.second.root->queue_free();
+        entry.second.warning->queue_free();
+    }
+    enemy_visuals.clear();
+    active_actor_scenes = actor_scenes;
+    if (player)
+    {
+        create_player_skin();
+    }
     for (const auto &entry : projectile_meshes)
         entry.second->queue_free();
     projectile_meshes.clear();
@@ -411,7 +420,7 @@ void MeltdownArena::_physics_process(double delta)
     const Vector2 mouse = pointer_seen ? pointer_position : get_viewport()->get_mouse_position();
     const Vector3 origin = camera->project_ray_origin(mouse);
     const Vector3 ray = camera->project_ray_normal(mouse);
-    if (std::abs(ray.y) > 0.001f)
+    if (ray.y < -0.001f)
     {
         const Vector3 target = origin - ray * (origin.y / ray.y);
         command.aim = {target.x - simulation.player.x, target.z - simulation.player.z};
@@ -592,15 +601,21 @@ void MeltdownArena::present_player()
     const auto facing = simulation.attack.pending ? simulation.attack.direction :
         simulation.slash.life > 0 ? simulation.slash.direction : simulation.aim;
     player->set_rotation(Vector3(0, std::atan2(-facing.x, -facing.z), 0));
-    weapon_pivot->set_rotation(Vector3(0, simulation.attack.pending ? -0.9f :
-        simulation.slash.life > 0 ? (0.5f - simulation.slash.life / 0.14f) * 2.2f : 0, 0));
+    if (weapon_pivot)
+    {
+        weapon_pivot->set_rotation(Vector3(0, simulation.attack.pending ? -0.9f :
+            simulation.slash.life > 0 ? (0.5f - simulation.slash.life / 0.14f) * 2.2f : 0, 0));
+    }
     const Color current_color = heat_color(simulation.heat.tier());
     player_material->set_albedo(current_color);
     const bool overdrive = simulation.heat.mode == meltdown::HeatMode::Overdrive;
     const bool cooling = simulation.heat.mode == meltdown::HeatMode::Cooling;
     player_material->set_emission(current_color);
     player_material->set_emission_energy_multiplier(overdrive ? 1.6f : 0.05f);
-    weapon->set_scale(overdrive ? Vector3(1.4, 1.4, 1.4) : Vector3(1, 1, 1));
+    if (weapon)
+    {
+        weapon->set_scale(weapon_scale * (overdrive ? 1.4f : 1.0f));
+    }
     heat_core->set_visible(overdrive);
     heat_core->set_scale(Vector3(1, 1 + 0.15f * std::sin(simulation.elapsed * 12), 1));
     heat_ring->set_visible(overdrive || cooling);
@@ -634,9 +649,62 @@ void MeltdownArena::present_player()
         simulation.dash_left > 0 ? white : player_material);
 }
 
+void MeltdownArena::set_actor_visual(int slot, const Ref<PackedScene> &scene)
+{
+    ERR_FAIL_INDEX(slot, static_cast<int>(actor_scenes.size()));
+    actor_scenes[slot] = scene;
+}
+
+Ref<PackedScene> MeltdownArena::get_actor_visual(int slot) const
+{
+    ERR_FAIL_INDEX_V(slot, static_cast<int>(actor_scenes.size()), Ref<PackedScene>());
+    return actor_scenes[slot];
+}
+
+Node3D *MeltdownArena::create_actor_skin(int slot, Node3D *parent)
+{
+    auto *skin = instantiate_visual(active_actor_scenes[slot], parent);
+    if (!skin)
+    {
+        if (active_actor_scenes[slot].is_valid())
+        {
+            WARN_PRINT("Actor visual needs a Node3D root; using the fallback body.");
+        }
+        skin = memnew(Node3D);
+        parent->add_child(skin);
+        auto *body = box(skin, Vector3(0, 0.6f, 0), Vector3(0.65f, 1.1f, 0.65f),
+            slot == player_slot ? player_material : orange);
+        body->set_name("FeedbackMesh");
+    }
+    skin->set_name("VisualRoot");
+    return skin;
+}
+
+void MeltdownArena::create_player_skin()
+{
+    if (player_skin)
+    {
+        player->remove_child(player_skin);
+        player_skin->queue_free();
+    }
+    player_skin = create_actor_skin(player_slot, player);
+    player_body = Object::cast_to<MeshInstance3D>(player_skin->get_node_or_null("FeedbackMesh"));
+    if (!player_body)
+    {
+        // Plain imported models keep their materials; a small indicator carries heat and hit flashes.
+        player_body = box(player_skin, Vector3(0, 1.45f, 0), Vector3(0.24f, 0.12f, 0.24f), player_material);
+    }
+    weapon_pivot = Object::cast_to<Node3D>(player_skin->get_node_or_null("WeaponPivot"));
+    weapon = Object::cast_to<Node3D>(player_skin->get_node_or_null("WeaponPivot/Weapon"));
+    if (weapon)
+    {
+        weapon_scale = weapon->get_scale();
+    }
+}
+
 void MeltdownArena::present_enemies()
 {
-    for (auto it = enemy_meshes.begin(); it != enemy_meshes.end();)
+    for (auto it = enemy_visuals.begin(); it != enemy_visuals.end();)
     {
         const bool alive = std::any_of(simulation.enemies.begin(), simulation.enemies.end(),
             [&](const meltdown::Enemy &enemy)
@@ -645,68 +713,75 @@ void MeltdownArena::present_enemies()
             });
         if (!alive)
         {
-            it->second->queue_free();
-            warning_meshes[it->first]->queue_free();
-            warning_meshes.erase(it->first);
-            health_meshes.erase(it->first);
-            it = enemy_meshes.erase(it);
+            it->second.root->queue_free();
+            it->second.warning->queue_free();
+            it = enemy_visuals.erase(it);
         }
         else
+        {
             ++it;
+        }
     }
     for (const auto &enemy : simulation.enemies)
     {
-        if (!enemy_meshes.count(enemy.id))
+        auto &visual = enemy_visuals[enemy.id];
+        if (!visual.root)
         {
-            const Vector3 size = enemy.kind == 1 ? Vector3(0.7, 0.5, 1.0) :
-                enemy.kind == 4 ? Vector3(1.3, 1.3, 1.3) : Vector3(0.8, 1.2, 0.8);
-            auto *body = box(this, world(enemy.position, 0.6f), size, orange);
-            enemy_meshes[enemy.id] = body;
-            if (enemy.kind == 2)
+            visual.root = memnew(Node3D);
+            add_child(visual.root);
+            auto *skin = create_actor_skin(enemy.kind, visual.root);
+            visual.body = Object::cast_to<MeshInstance3D>(skin->get_node_or_null("FeedbackMesh"));
+            if (visual.body)
             {
-                box(body, Vector3(0, 0.3, 0), Vector3(1.4, 0.15, 0.2), pink);
-                box(body, Vector3(0, 0.3, 0), Vector3(0.2, 0.15, 1.4), pink);
+                visual.rest_material = visual.body->get_material_override();
             }
-            if (enemy.kind == 3)
-                box(body, Vector3(0, 0.3, -0.7), Vector3(0.3, 0.3, 1.0), gold);
             if (enemy.kind == 4)
             {
                 for (int i = 0; i < 8; ++i)
                 {
-                    const float angle = i * meltdown::pi / 4;
-                    auto *plate = box(body, Vector3(std::sin(angle) * 0.65f, 0.2, std::cos(angle) * 0.65f),
-                        Vector3(0.3, 0.7, 0.3), gold);
-                    plate->set_name("Armor" + String::num_int64(i));
+                    visual.armor[i] = Object::cast_to<Node3D>(skin->get_node_or_null("Armor" + String::num_int64(i)));
                 }
             }
-            health_meshes[enemy.id] = box(body, Vector3(0, 1, 0), Vector3(0.85, 0.07, 0.08), cyan);
-            auto *warning = memnew(MeshInstance3D);
-            add_child(warning);
-            warning->set_material_override(warning_material);
-            warning_meshes[enemy.id] = warning;
+            visual.health = box(visual.root, Vector3(0, enemy.kind == 1 ? 1.35f : 1.6f, 0),
+                Vector3(0.85f, 0.07f, 0.08f), cyan);
+            visual.warning = memnew(MeshInstance3D);
+            add_child(visual.warning);
+            visual.warning->set_material_override(warning_material);
         }
-        MeshInstance3D *mesh = enemy_meshes[enemy.id];
-        mesh->set_visible(enemy.hp > 0);
-        mesh->set_position(world(enemy.position, enemy.kind == 1 ? 0.35f : 0.6f));
-        mesh->set_rotation(Vector3(0, std::atan2(-enemy.direction.x, -enemy.direction.z), 0));
-        mesh->set_material_override(enemy.flash > 0 ? white : enemy.warning ? pink : orange);
-        health_meshes[enemy.id]->set_scale(Vector3(std::max(0.001f, enemy.hp / enemy.max_hp), 1, 1));
+        visual.root->set_visible(enemy.hp > 0);
+        visual.root->set_position(world(enemy.position));
+        visual.root->set_rotation(Vector3(0, std::atan2(-enemy.direction.x, -enemy.direction.z), 0));
+        const float hp_ratio = enemy.hp / enemy.max_hp;
+        visual.health->set_scale(Vector3(std::max(0.001f, hp_ratio), 1, 1));
+        const Ref<StandardMaterial3D> flash = enemy.flash > 0 ? white : enemy.warning ? pink : Ref<StandardMaterial3D>();
+        if (visual.body)
+        {
+            visual.body->set_material_override(flash.is_valid() ? Ref<Material>(flash) : visual.rest_material);
+        }
+        else
+        {
+            visual.health->set_material_override(flash.is_valid() ? flash : cyan);
+        }
         if (enemy.kind == 4)
         {
             for (int i = 0; i < 8; ++i)
             {
-                auto *plate = Object::cast_to<Node3D>(mesh->get_node_or_null("Armor" + String::num_int64(i)));
-                if (plate)
-                    plate->set_visible(enemy.hp / enemy.max_hp > i / 8.0f);
+                if (visual.armor[i])
+                {
+                    visual.armor[i]->set_visible(hp_ratio > i / 8.0f);
+                }
             }
         }
-        auto *warning = warning_meshes[enemy.id];
-        warning->set_visible(enemy.warning && enemy.hp > 0);
+        visual.warning->set_visible(enemy.warning && enemy.hp > 0);
         if (enemy.warning && enemy.kind == 4)
-            draw_charge(warning, enemy);
+        {
+            draw_charge(visual.warning, enemy);
+        }
         else if (enemy.warning)
-            draw_sector(warning, enemy.position, enemy.direction, enemy.kind == 1 ? 1.6f : enemy.kind == 3 ? 6.0f : 1.4f,
+        {
+            draw_sector(visual.warning, enemy.position, enemy.direction, enemy.kind == 1 ? 1.6f : enemy.kind == 3 ? 6.0f : 1.4f,
                 enemy.kind == 1 ? 110.0f : enemy.kind == 3 ? 42.0f : 360.0f);
+        }
     }
 }
 
@@ -820,11 +895,13 @@ void MeltdownArena::present_hud()
         {
             if (enemy.hp <= 0)
                 continue;
-            const Vector2 screen = camera->unproject_position(world(enemy.position));
+            const Vector3 target = world(enemy.position);
+            const bool behind = camera->is_position_behind(target);
+            const Vector2 screen = behind ? Vector2() : camera->unproject_position(target);
             const float distance = (enemy.position - simulation.player).length();
-            if (distance < nearest && (screen.x < 0 || screen.x > size.x || screen.y < 0 || screen.y > size.y))
+            if (distance < nearest && (behind || screen.x < 0 || screen.x > size.x || screen.y < 0 || screen.y > size.y))
             {
-                const Vector2 direction = screen - size * 0.5f;
+                const Vector2 direction = behind ? Vector2(0, 1) : screen - size * 0.5f;
                 hint = std::abs(direction.x) > std::abs(direction.y) ? (direction.x > 0 ? "RIGHT" : "LEFT") :
                     (direction.y > 0 ? "BELOW" : "ABOVE");
                 hint = "OFFSCREEN ENEMY  " + hint + "\n" + String::num(distance, 0) + "m";
@@ -945,12 +1022,12 @@ Dictionary MeltdownArena::get_snapshot() const
     return result;
 }
 
-Node3D *MeltdownArena::instantiate_visual(const Ref<PackedScene> &scene)
+Node3D *MeltdownArena::instantiate_visual(const Ref<PackedScene> &scene, Node3D *parent)
 {
     Node *instance = scene.is_valid() ? scene->instantiate() : nullptr;
     auto *visual = Object::cast_to<Node3D>(instance);
     if (visual)
-        add_child(visual);
+        (parent ? parent : this)->add_child(visual);
     else if (instance)
         memdelete(instance);
     return visual;

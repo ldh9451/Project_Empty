@@ -87,13 +87,20 @@ func run() -> void:
         await process_frame
     Input.action_release("md_left")
     var position: Vector3 = game.get_snapshot().player
-    check(position.length() > 25 and absf(position.x) <= 23.001 and absf(position.z) <= 23.001,
+    check(is_equal_approx(position.x, -23.0) and absf(position.z) <= 23.001,
         "Player traverses enlarged map and stops inside boundary")
     check((camera.position - position).is_equal_approx(camera_offset), "Camera keeps following at far map boundary")
     check(not game.get_node("HUD/EnemyDirection").text.is_empty(), "Offscreen targets remain discoverable")
     await capture("boundary")
     game.restart()
     check(camera.position.is_equal_approx(camera_offset), "Restart recenters camera")
+    Input.action_press("md_forward")
+    for frame in 450:
+        await process_frame
+    Input.action_release("md_forward")
+    check(camera.is_position_behind(Vector3(0, 0, -2)) and
+        game.get_node("HUD/EnemyDirection").text.contains("BELOW"),
+        "Training targets behind the perspective camera are indicated below")
     game.queue_free()
     await process_frame
     print("MELTDOWN_FEEDBACK_TEST: %d failures" % failures)

@@ -39,7 +39,15 @@ namespace godot
         MeshInstance3D *heat_ring = nullptr;
         MeshInstance3D *heat_ring_background = nullptr;
         MeshInstance3D *heat_core = nullptr;
-        MeshInstance3D *weapon = nullptr;
+        Node3D *weapon = nullptr;
+        Vector3 weapon_scale;
+        Node3D *player_skin = nullptr;
+        // Slots 0..4 match the simulation's enemy kinds, slot 5 is the player.
+        static constexpr int player_slot = 5;
+        std::array<Ref<PackedScene>, player_slot + 1> actor_scenes;
+        decltype(actor_scenes) active_actor_scenes;
+        void create_player_skin();
+        Node3D *create_actor_skin(int slot, Node3D *parent);
         std::array<MeshInstance3D *, 8> steam_meshes = {};
         struct Trail
         {
@@ -53,9 +61,16 @@ namespace godot
         meltdown::Vec steam_origin;
         bool ignition = false;
         Vector3 last_trail_position;
-        std::map<int, MeshInstance3D *> enemy_meshes;
-        std::map<int, MeshInstance3D *> warning_meshes;
-        std::map<int, MeshInstance3D *> health_meshes;
+        struct EnemyVisual
+        {
+            Node3D *root = nullptr;
+            MeshInstance3D *body = nullptr;
+            Ref<Material> rest_material;
+            MeshInstance3D *health = nullptr;
+            MeshInstance3D *warning = nullptr;
+            std::array<Node3D *, 8> armor = {};
+        };
+        std::map<int, EnemyVisual> enemy_visuals;
         std::map<int, MeshInstance3D *> projectile_meshes;
         std::map<int, MeshInstance3D *> fragment_meshes;
         struct EnvironmentVisual
@@ -132,7 +147,7 @@ namespace godot
         void present_environment();
         void present_blocks();
         void clear_environment_visuals();
-        Node3D *instantiate_visual(const Ref<PackedScene> &scene);
+        Node3D *instantiate_visual(const Ref<PackedScene> &scene, Node3D *parent = nullptr);
 
     protected:
         static void _bind_methods();
@@ -147,6 +162,8 @@ namespace godot
         void restart();
         void set_training(bool enabled);
         void set_muted(bool enabled);
+        void set_actor_visual(int slot, const Ref<PackedScene> &scene);
+        Ref<PackedScene> get_actor_visual(int slot) const;
         void set_pipe_visual(const Ref<PackedScene> &scene);
         Ref<PackedScene> get_pipe_visual() const;
         void set_wall_visual(const Ref<PackedScene> &scene);
