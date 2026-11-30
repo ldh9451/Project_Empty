@@ -13,6 +13,8 @@ static void initialize_project_h(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(GameInput);
         GDREGISTER_CLASS(GameCamera);
         GDREGISTER_CLASS(EntryPoint);
+        GDREGISTER_CLASS(MeltdownBarrageStep);
+        GDREGISTER_CLASS(MeltdownBarragePattern);
         GDREGISTER_CLASS(MeltdownArena);
         GDREGISTER_CLASS(ProjectHCppExample);
         GDREGISTER_CLASS(ProjectHVoxelTerrain);

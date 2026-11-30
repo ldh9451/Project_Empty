@@ -15,6 +15,66 @@ void check(bool condition, const char *message)
 
 #include "dungeon_grid_test.h"
 
+void boss_tests()
+{
+    using namespace meltdown;
+    Simulation game;
+    game.reset(false);
+    game.wave = boss_wave - 1;
+    game.enemies.clear();
+    game.hp = 52;
+    game.gear = GearKind::Cannon;
+    game.charges = 2;
+    game.cannon_rank = 2;
+    game.drops.push_back({400, GearKind::Shield, {0, 0}});
+    game.tick(0.01f, {});
+    Input reward;
+    reward.upgrade = 1;
+    game.tick(0.01f, reward);
+    check(game.in_boss_room() && game.enemies.size() == 1 && game.enemies.front().kind == warden_kind &&
+        game.hp == 72 && game.range_upgrades == 1 && game.gear == GearKind::Cannon && game.charges == 2 &&
+        game.cannon_rank == 2, "Fourth reward transfers health, gear and upgrades into the boss room");
+    check(game.player.z == 6 && game.environment.empty() && game.falling_blocks.empty() && game.drops.empty() &&
+        game.dungeon.get({5, 1, 3}).solid() && !game.dungeon.get({12, -1, 0}).solid(),
+        "Kiln replaces the dungeon, its debris and pickups with its own floor and cover");
+    for (int i = 0; i < 300 && !game.enemies.front().warning; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.enemies.front().warning && !game.enemies.front().slam && game.projectiles.empty(),
+        "Ranged volley waits for its tell");
+    game.player = {-8, 6};
+    for (int i = 0; i < 100 && game.projectiles.empty(); ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.projectiles.size() == 5 && std::abs(game.projectiles[2].velocity.x) < 0.001f &&
+        game.projectiles[2].velocity.z > 5.9f, "Five bolts follow the original telegraph after player sidesteps");
+    for (bool jump : {false, true})
+    {
+        game.reset(false, true);
+        game.player = {0, 0};
+        game.enemies.front().timer = 0;
+        game.tick(0.01f, {});
+        check(game.enemies.front().warning && game.enemies.front().slam, "Close range arms the ground slam");
+        for (int i = 0; i < 80; ++i)
+        {
+            Input input;
+            input.jump = jump && i == 63;
+            game.tick(0.01f, input);
+        }
+        check(game.hp == 100, "Slam warning alone does no damage");
+        for (int i = 0; i < 10; ++i)
+        {
+            game.tick(0.01f, {});
+        }
+        check(game.hp == (jump ? 100 : 78), "Timed jump clears the slam and a grounded player takes one hit");
+    }
+    game.reset(false);
+    check(!game.in_boss_room() && game.environment.size() == 4 && game.dungeon.get({20, -1, 0}).solid(),
+        "Campaign restart restores the original map and enemies");
+}
+
 void environment_tests()
 {
     using namespace meltdown;
@@ -413,6 +473,7 @@ void jump_tests()
 
 int main()
 {
+    boss_tests();
     jump_tests();
     gear_tests();
     dungeon_tests();

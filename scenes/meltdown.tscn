@@ -1,6 +1,16 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=34 format=3]
 
 [ext_resource type="GDExtension" path="res://bin/project_h.gdextension" id="1_extension"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/aimed_fan.tres" id="aimed_fan"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/alternating_ports.tres" id="alternating_ports"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/broken_ring.tres" id="broken_ring"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/sweeping_arc.tres" id="sweeping_arc"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/triple_tap.tres" id="triple_tap"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/crossburst.tres" id="crossburst"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/closing_jaws.tres" id="closing_jaws"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/twin_spiral.tres" id="twin_spiral"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/split_gate.tres" id="split_gate"]
+[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/woven_fan.tres" id="woven_fan"]
 [ext_resource type="PackedScene" path="res://scenes/environment/pressure_pipe.tscn" id="2_pipe"]
 [ext_resource type="PackedScene" path="res://scenes/environment/armor_wall.tscn" id="3_wall"]
 [ext_resource type="PackedScene" path="res://scenes/environment/pillar_block.tscn" id="4_block"]
@@ -12,6 +22,8 @@
 [ext_resource type="PackedScene" path="res://scenes/actors/forge_gunner.tscn" id="actor3"]
 [ext_resource type="PackedScene" path="res://scenes/actors/molten_brute.tscn" id="actor4"]
 [ext_resource type="PackedScene" path="res://scenes/actors/player.tscn" id="actor5"]
+[ext_resource type="PackedScene" path="res://scenes/actors/kiln_warden.tscn" id="warden"]
+[ext_resource type="PackedScene" path="res://scenes/environment/kiln_chamber.tscn" id="kiln"]
 [ext_resource type="Mesh" path="res://scenes/actors/cannon.tres" id="gear_cannon"]
 [ext_resource type="Mesh" path="res://scenes/actors/shield.tres" id="gear_shield"]
 
@@ -43,12 +55,14 @@ bg_color = Color(0.96, 0.42, 0.14, 1)
 bg_color = Color(0.33, 0.77, 0.86, 1)
 
 [node name="Meltdown" type="MeltdownArena"]
+boss_patterns = Array[MeltdownBarragePattern]([ExtResource("aimed_fan"), ExtResource("alternating_ports"), ExtResource("broken_ring"), ExtResource("sweeping_arc"), ExtResource("triple_tap"), ExtResource("crossburst"), ExtResource("closing_jaws"), ExtResource("twin_spiral"), ExtResource("split_gate"), ExtResource("woven_fan")])
 training_target_visual = ExtResource("actor0")
 spark_hound_visual = ExtResource("actor1")
 blast_node_visual = ExtResource("actor2")
 forge_gunner_visual = ExtResource("actor3")
 molten_brute_visual = ExtResource("actor4")
 player_visual = ExtResource("actor5")
+kiln_warden_visual = ExtResource("warden")
 pipe_visual = ExtResource("2_pipe")
 wall_visual = ExtResource("3_wall")
 pillar_block_visual = ExtResource("4_block")
@@ -78,11 +92,28 @@ shadow_enabled = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
+[node name="Boss" type="Label" parent="HUD"]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -185.0
+offset_right = 185.0
+offset_top = 16.0
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 0.78, 0.49, 1)
+theme_override_colors/font_outline_color = Color(0.12, 0.06, 0.09, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 23
+mouse_filter = 2
+
 [node name="Aim" type="Label" parent="HUD"]
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.13, 1)
 theme_override_constants/outline_size = 3
 text = "+"
+
+[node name="Kiln" parent="." instance=ExtResource("kiln")]
+visible = false
 
 [node name="Gear" type="Label" parent="HUD"]
 offset_left = 28.0

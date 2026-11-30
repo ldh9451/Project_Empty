@@ -69,7 +69,7 @@ namespace meltdown
         static CellPosition world_cell(float x, float y, float z);
         DungeonCell get(CellPosition p) const;
         void set(CellPosition p, DungeonCell cell);
-        void create_floor();
+        void create_floor(int half_size = 24);
         // Enumerate only chunks intersecting the query, including negative coordinates.
         std::vector<CellPosition> occupied(CellPosition lo, CellPosition hi) const;
         GridHit sweep(const std::array<float, 3> &start, const std::array<float, 3> &end,

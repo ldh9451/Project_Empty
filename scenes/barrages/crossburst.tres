@@ -1,0 +1,18 @@
+[gd_resource type="MeltdownBarragePattern" load_steps=3 format=3]
+
+[sub_resource type="MeltdownBarrageStep" id="Step1"]
+delay_seconds = 0.95
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(0, 90, 180, -90)
+
+[sub_resource type="MeltdownBarrageStep" id="Step2"]
+delay_seconds = 0.65
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(45, 135, -135, -45)
+
+[resource]
+resource_name = "CROSSBURST"
+speed_mps = 5
+damage = 8
+recovery_seconds = 1.45
+steps = Array[MeltdownBarrageStep]([SubResource("Step1"), SubResource("Step2")])

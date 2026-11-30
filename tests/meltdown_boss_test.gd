@@ -1,0 +1,53 @@
+extends "res://tests/meltdown_playthrough.gd"
+
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        failures += 1
+        push_error(label)
+
+func capture(label: String) -> void:
+    if "capture" in OS.get_cmdline_user_args():
+        await RenderingServer.frame_post_draw
+        check(root.get_texture().get_image().save_png("res://cpp/.cache/kiln-" + label + ".png") == OK,
+            "Boss room screenshot saved")
+
+func run() -> void:
+    game = load("res://scenes/kiln_boss.tscn").instantiate()
+    root.add_child(game)
+    game.set_muted(true)
+    await process_frame
+    var state: Dictionary = game.get_snapshot()
+    check(state.wave == 5 and state.enemies.size() == 1 and state.enemies[0].hp == 260,
+        "Standalone room starts the campaign boss at full health")
+    var hud: Label = game.get_node("HUD/Boss")
+    check(game.get_node("Kiln").visible and hud.visible and hud.text.contains("KILN WARDEN"),
+        "Furnace scenery and boss health are visible")
+    await capture("arrival")
+    for i in 180:
+        if hud.text.contains("VOLLEY"):
+            break
+        await process_frame
+    check(hud.text.contains("VOLLEY"), "Distant boss telegraphs volley")
+    await capture("volley")
+    var saw_slam := false
+    for i in 3600:
+        state = game.get_snapshot()
+        if state.finished:
+            break
+        if not saw_slam and hud.text.contains("SLAM"):
+            saw_slam = true
+            await capture("slam")
+        drive(state, 0)
+        await process_frame
+    release_controls()
+    check(saw_slam and state.finished and state.won and not hud.visible,
+        "Player approaches, fights through the close-range pattern and clears the room")
+    game.restart()
+    check(game.get_snapshot().enemies[0].hp == 260 and hud.visible, "Standalone retry restores the Warden")
+    game.set_training(true)
+    check(not game.get_node("Kiln").visible and not hud.visible and game.get_snapshot().environment.size() == 4,
+        "Training restores dungeon scenery and removes boss HUD")
+    game.queue_free()
+    await process_frame
+    print("MELTDOWN_BOSS_TEST: %d failures" % failures)
+    quit(0 if failures == 0 else 1)

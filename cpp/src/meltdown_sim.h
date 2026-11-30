@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace meltdown
@@ -13,6 +14,10 @@ namespace meltdown
     constexpr float pi = 3.14159265359f;
     constexpr float arena_half_size = 24.0f;
     constexpr float arena_limit = arena_half_size - 1.0f;
+    constexpr int boss_wave = 5;
+    constexpr int warden_kind = 5;
+    constexpr float warden_slam_radius = 3.4f;
+    constexpr float warden_slam_windup = 0.85f;
     constexpr float vent_radius = 3.2f;
     constexpr float vent_effect_duration = 0.4f;
     constexpr int pillar_block_count = 5;
@@ -53,6 +58,33 @@ namespace meltdown
             return n > 0.00001f ? *this * (1.0f / n) : Vec{};
         }
     };
+
+    struct BarrageStep
+    {
+        float delay = 0.95f;
+        float muzzle_offset = 0;
+        std::vector<float> angles = {-30, -15, 0, 15, 30};
+
+        Vec origin(Vec center, Vec aim) const
+        {
+            return center + Vec{-aim.z, aim.x} * muzzle_offset;
+        }
+    };
+
+    struct Barrage
+    {
+        std::string name = "FAN VOLLEY";
+        float speed = 6;
+        float damage = 10;
+        float recovery = 1.25f;
+        std::vector<BarrageStep> steps = {BarrageStep()};
+    };
+
+    inline Vec bolt_direction(Vec aim, float degrees)
+    {
+        const float angle = std::atan2(aim.x, aim.z) + degrees * pi / 180.0f;
+        return {std::sin(angle), std::cos(angle)};
+    }
 
     inline bool in_sector(Vec offset, Vec direction, float radius, float degrees)
     {
@@ -127,6 +159,9 @@ namespace meltdown
         float max_hp = 100;
         float timer = 1;
         bool warning = false;
+        bool slam = false;
+        int barrage_index = -1;
+        int barrage_step = 0;
         Vec direction = {0, -1};
         float charge_left = 0;
         bool charge_hit = false;
@@ -238,6 +273,7 @@ namespace meltdown
     class Simulation
     {
         int next_id = 1;
+        std::vector<Barrage> barrages = {Barrage()};
         Vec dash_direction;
         float jump_speed = 0;
         float previous_height = 0;
@@ -249,6 +285,8 @@ namespace meltdown
         void damage_enemy(Enemy &enemy, float damage, const std::shared_ptr<AttackRecord> &record);
         void damage_player(float damage);
         void update_enemies(float delta);
+        void update_warden(Enemy &enemy);
+        void start_barrage(Enemy &enemy, int index);
         void update_projectiles(float delta, Vec old_player);
         void burst(Vec position, int count);
         void spawn_enemy(int kind, Vec position);
@@ -315,7 +353,24 @@ namespace meltdown
         };
         std::vector<Collapse> collapses;
 
-        void reset(bool practice = true);
+        bool in_boss_room() const
+        {
+            return !training && wave == boss_wave;
+        }
+        int floor_half_size() const
+        {
+            return in_boss_room() ? 12 : static_cast<int>(arena_half_size);
+        }
+        const Barrage &current_barrage(const Enemy &enemy) const
+        {
+            return barrages[enemy.barrage_index];
+        }
+        int barrage_count() const
+        {
+            return static_cast<int>(barrages.size());
+        }
+        void preview_barrage(int index);
+        void reset(bool practice = true, bool start_at_boss = false, std::vector<Barrage> patterns = {});
         void tick(float delta, const Input &input);
         bool wall_between(Vec start, Vec end, float padding = 0, int ignore_id = 0) const;
     };

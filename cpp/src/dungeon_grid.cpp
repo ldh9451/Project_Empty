@@ -57,12 +57,12 @@ namespace meltdown
         }
     }
 
-    void DungeonGrid::create_floor()
+    void DungeonGrid::create_floor(int half_size)
     {
         chunks.clear();
-        for (int z = -24; z < 24; ++z)
+        for (int z = -half_size; z < half_size; ++z)
         {
-            for (int x = -24; x < 24; ++x)
+            for (int x = -half_size; x < half_size; ++x)
                 set({x, -1, z}, {VoxelKind::Floor});
         }
     }

@@ -1,0 +1,131 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+albedo_color = Color(0.18, 0.12, 0.19, 1)
+roughness = 0.84
+
+
+[sub_resource type="StandardMaterial3D" id="Copper"]
+albedo_color = Color(0.6, 0.31, 0.16, 1)
+roughness = 0.84
+
+
+[sub_resource type="StandardMaterial3D" id="Ember"]
+albedo_color = Color(1, 0.34, 0.055, 1)
+roughness = 0.84
+emission_enabled = true
+emission = Color(1, 0.34, 0.055, 1)
+emission_energy_multiplier = 1.3
+
+
+[sub_resource type="BoxMesh" id="Plate"]
+material = SubResource("Iron")
+
+[sub_resource type="BoxMesh" id="Band"]
+material = SubResource("Copper")
+
+[sub_resource type="BoxMesh" id="Light"]
+material = SubResource("Ember")
+
+[node name="Kiln" type="Node3D"]
+
+[node name="FurnaceBack" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.2, -13.1)
+scale = Vector3(10.2, 4.4, 1.0)
+mesh = SubResource("Plate")
+
+[node name="FireDoor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.75, -12.57)
+scale = Vector3(4.8, 3.3, 0.08)
+mesh = SubResource("Light")
+
+[node name="Lintel" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.68, -12.53)
+scale = Vector3(6.0, 0.52, 0.6)
+mesh = SubResource("Band")
+
+[node name="Grate0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.86, 1.8, -12.42)
+scale = Vector3(0.32, 3.6, 0.25)
+mesh = SubResource("Plate")
+
+[node name="Grate1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.93, 1.8, -12.42)
+scale = Vector3(0.32, 3.6, 0.25)
+mesh = SubResource("Plate")
+
+[node name="Grate2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.8, -12.42)
+scale = Vector3(0.32, 3.6, 0.25)
+mesh = SubResource("Plate")
+
+[node name="Grate3" type="MeshInstance3D" parent="."]
+position = Vector3(0.93, 1.8, -12.42)
+scale = Vector3(0.32, 3.6, 0.25)
+mesh = SubResource("Plate")
+
+[node name="Grate4" type="MeshInstance3D" parent="."]
+position = Vector3(1.86, 1.8, -12.42)
+scale = Vector3(0.32, 3.6, 0.25)
+mesh = SubResource("Plate")
+
+[node name="Chimney0" type="MeshInstance3D" parent="."]
+position = Vector3(-4, 3.5, -13.2)
+scale = Vector3(1.3, 7, 1.4)
+mesh = SubResource("Band")
+
+[node name="ChimneyCap0" type="MeshInstance3D" parent="."]
+position = Vector3(-4, 6.9, -13.2)
+scale = Vector3(1.58, 0.45, 1.65)
+mesh = SubResource("Plate")
+
+[node name="Flue0" type="MeshInstance3D" parent="."]
+position = Vector3(-4, 4.65, -12.47)
+scale = Vector3(0.33, 3.3, 0.07)
+mesh = SubResource("Light")
+
+[node name="Rail0" type="MeshInstance3D" parent="."]
+position = Vector3(-2.65, 0.012, 0)
+scale = Vector3(0.11, 0.024, 19)
+mesh = SubResource("Band")
+
+[node name="Sill0" type="MeshInstance3D" parent="."]
+position = Vector3(-12.3, 0.35, 0)
+scale = Vector3(0.56, 0.7, 24)
+mesh = SubResource("Plate")
+
+[node name="Chimney1" type="MeshInstance3D" parent="."]
+position = Vector3(4, 3.5, -13.2)
+scale = Vector3(1.3, 7, 1.4)
+mesh = SubResource("Band")
+
+[node name="ChimneyCap1" type="MeshInstance3D" parent="."]
+position = Vector3(4, 6.9, -13.2)
+scale = Vector3(1.58, 0.45, 1.65)
+mesh = SubResource("Plate")
+
+[node name="Flue1" type="MeshInstance3D" parent="."]
+position = Vector3(4, 4.65, -12.47)
+scale = Vector3(0.33, 3.3, 0.07)
+mesh = SubResource("Light")
+
+[node name="Rail1" type="MeshInstance3D" parent="."]
+position = Vector3(2.65, 0.012, 0)
+scale = Vector3(0.11, 0.024, 19)
+mesh = SubResource("Band")
+
+[node name="Sill1" type="MeshInstance3D" parent="."]
+position = Vector3(12.3, 0.35, 0)
+scale = Vector3(0.56, 0.7, 24)
+mesh = SubResource("Plate")
+
+[node name="TurretSocket" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.022, -2)
+scale = Vector3(2.55, 0.044, 2.55)
+rotation_degrees = Vector3(0, 45, 0)
+mesh = SubResource("Plate")
+
+[node name="Threshold" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 7.4)
+scale = Vector3(5.4, 0.03, 0.13)
+mesh = SubResource("Band")

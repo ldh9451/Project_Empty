@@ -1,7 +1,7 @@
 extends "res://tests/meltdown_playthrough.gd"
 
 const SLOTS := ["training_target_visual", "spark_hound_visual", "blast_node_visual",
-    "forge_gunner_visual", "molten_brute_visual", "player_visual"]
+    "forge_gunner_visual", "molten_brute_visual", "kiln_warden_visual", "player_visual"]
 
 func check(condition: bool, message: String) -> void:
     if not condition:
@@ -81,7 +81,7 @@ func run() -> void:
         check(game.get_snapshot().finished, "Replay reaches the result screen")
         release_controls()
         await process_frame
-    check(coverage.size() == 4, "All four combat enemy slots exercised")
+    check(coverage.size() == 5, "Four ordinary enemies and the Warden all used replacement visuals")
     game.queue_free()
     await process_frame
     print("MELTDOWN_ACTOR_VISUAL_TEST: %d failures / %d reference frames" % [failures, baseline.size()])

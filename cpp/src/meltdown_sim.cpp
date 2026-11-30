@@ -173,7 +173,8 @@ namespace meltdown
             else
                 position.z = object.position.z + (local.z < 0 ? -1 : 1) * (object.half_size.z + radius);
         }
-        return {std::clamp(position.x, -arena_limit, arena_limit), std::clamp(position.z, -arena_limit, arena_limit)};
+        const float limit = floor_half_size() - 1.0f;
+        return {std::clamp(position.x, -limit, limit), std::clamp(position.z, -limit, limit)};
     }
 
     Vec Simulation::move_body(Vec position, Vec displacement, float radius, float foot_height) const
@@ -515,23 +516,35 @@ namespace meltdown
         enemy.id = next_id++;
         enemy.position = position;
         enemy.kind = kind;
-        enemy.radius = kind == 4 ? 0.65f : 0.4f;
+        enemy.radius = kind == warden_kind ? 1.0f : kind == 4 ? 0.65f : 0.4f;
         enemy.position = constrain_walls(position, enemy.radius + 0.1f);
         enemy.hp = enemy.max_hp = kind == 0 ? 100.0f : kind == 1 ? 20.0f :
-            kind == 2 ? 35.0f : kind == 3 ? 30.0f : 120.0f;
+            kind == 2 ? 35.0f : kind == 3 ? 30.0f : kind == warden_kind ? 260.0f : 120.0f;
         enemy.timer = 1.0f + (enemy.id % 5) * 0.2f;
         enemies.push_back(enemy);
     }
 
     void Simulation::spawn_wave()
     {
-        const int counts[5][4] =
+        if (in_boss_room())
+        {
+            environment.clear();
+            falling_blocks.clear();
+            collapses.clear();
+            drops.clear();
+            player = {0, 6};
+            aim = {0, -1};
+            player_height = previous_height = jump_speed = 0;
+            create_dungeon();
+            spawn_enemy(warden_kind, {0, -2});
+            return;
+        }
+        const int counts[boss_wave - 1][4] =
         {
             {6, 0, 0, 0},
             {6, 2, 0, 0},
             {4, 2, 2, 0},
-            {5, 2, 2, 1},
-            {6, 3, 3, 2}
+            {5, 2, 2, 1}
         };
         int index = 0;
         for (int kind = 1; kind <= 4; ++kind)
@@ -599,10 +612,20 @@ namespace meltdown
         }
     }
 
-    void Simulation::reset(bool practice)
+    void Simulation::reset(bool practice, bool start_at_boss, std::vector<Barrage> patterns)
     {
         *this = Simulation();
+        if (!patterns.empty())
+        {
+            barrages = std::move(patterns);
+        }
         training = practice;
+        if (!practice && start_at_boss)
+        {
+            wave = boss_wave;
+            spawn_wave();
+            return;
+        }
         create_environment();
         create_dungeon();
         if (training)
@@ -877,6 +900,85 @@ namespace meltdown
         attack.pending = false;
     }
 
+    void Simulation::start_barrage(Enemy &enemy, int index)
+    {
+        enemy.slam = false;
+        enemy.warning = true;
+        enemy.direction = (player - enemy.position).normalized();
+        enemy.barrage_index = index;
+        enemy.barrage_step = 0;
+        enemy.timer = current_barrage(enemy).steps.front().delay;
+    }
+
+    void Simulation::preview_barrage(int index)
+    {
+        if (!in_boss_room() || finished || enemies.empty() || index < 0 || index >= barrage_count())
+        {
+            return;
+        }
+        projectiles.erase(std::remove_if(projectiles.begin(), projectiles.end(), [](const Projectile &shot)
+        {
+            return !shot.record;
+        }), projectiles.end());
+        start_barrage(enemies.front(), index);
+    }
+
+    void Simulation::update_warden(Enemy &enemy)
+    {
+        if (enemy.timer > 0)
+        {
+            return;
+        }
+        const Vec toward = player - enemy.position;
+        if (!enemy.warning)
+        {
+            if (!enemy.slam && toward.length() <= warden_slam_radius)
+            {
+                enemy.slam = true;
+                enemy.warning = true;
+                enemy.direction = toward.normalized();
+                enemy.timer = warden_slam_windup;
+            }
+            else
+            {
+                start_barrage(enemy, (enemy.barrage_index + 1) % barrage_count());
+            }
+            return;
+        }
+        if (enemy.slam)
+        {
+            burst(enemy.position, 12);
+            if (toward.length() <= warden_slam_radius && player_height < 0.45f &&
+                !wall_between(enemy.position, player))
+            {
+                damage_player(22);
+            }
+        }
+        else
+        {
+            const auto &pattern = current_barrage(enemy);
+            const auto &step = pattern.steps[enemy.barrage_step];
+            const Vec start = step.origin(enemy.position, enemy.direction);
+            for (float degrees : step.angles)
+            {
+                if (projectiles.size() >= 256)
+                {
+                    break;
+                }
+                projectiles.push_back({next_id++, start, bolt_direction(enemy.direction, degrees) * pattern.speed,
+                    5, 0.16f, pattern.damage, nullptr});
+            }
+            if (enemy.barrage_step + 1 < static_cast<int>(pattern.steps.size()))
+            {
+                ++enemy.barrage_step;
+                enemy.timer += pattern.steps[enemy.barrage_step].delay;
+                return;
+            }
+        }
+        enemy.warning = false;
+        enemy.timer = enemy.slam ? 1.65f : current_barrage(enemy).recovery;
+    }
+
     void Simulation::update_enemies(float delta)
     {
         for (auto &enemy : enemies)
@@ -884,6 +986,11 @@ namespace meltdown
             if (enemy.kind == 0 || enemy.hp <= 0)
                 continue;
             enemy.timer -= delta;
+            if (enemy.kind == warden_kind)
+            {
+                update_warden(enemy);
+                continue;
+            }
             const Vec toward = player - enemy.position;
             if (enemy.charge_left > 0)
             {
@@ -1066,7 +1173,7 @@ namespace meltdown
             }
             projectile.position = end;
             projectile.life -= delta;
-            if (std::abs(end.x) > arena_half_size || std::abs(end.z) > arena_half_size)
+            if (std::abs(end.x) > floor_half_size() || std::abs(end.z) > floor_half_size())
                 projectile.life = 0;
         }
         projectiles.erase(std::remove_if(projectiles.begin(), projectiles.end(),
@@ -1175,7 +1282,7 @@ namespace meltdown
                 }), enemies.end());
             if (enemies.empty() && !finished)
             {
-                if (wave == 5)
+                if (in_boss_room())
                 {
                     won = true;
                     finished = true;

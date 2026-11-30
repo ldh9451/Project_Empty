@@ -1,0 +1,13 @@
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
+
+[sub_resource type="MeltdownBarrageStep" id="Step1"]
+delay_seconds = 0.95
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(-30, -15, 0, 15, 30)
+
+[resource]
+resource_name = "FAN VOLLEY"
+speed_mps = 6
+damage = 10
+recovery_seconds = 1.25
+steps = Array[MeltdownBarrageStep]([SubResource("Step1")])

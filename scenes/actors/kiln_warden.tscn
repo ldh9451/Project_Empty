@@ -1,0 +1,117 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+albedo_color = Color(0.18, 0.12, 0.19, 1)
+roughness = 0.84
+
+
+[sub_resource type="StandardMaterial3D" id="Copper"]
+albedo_color = Color(0.6, 0.31, 0.16, 1)
+roughness = 0.84
+
+
+[sub_resource type="StandardMaterial3D" id="Ember"]
+albedo_color = Color(1, 0.34, 0.055, 1)
+roughness = 0.84
+emission_enabled = true
+emission = Color(1, 0.34, 0.055, 1)
+emission_energy_multiplier = 1.3
+
+
+[sub_resource type="BoxMesh" id="Plate"]
+material = SubResource("Iron")
+
+[sub_resource type="BoxMesh" id="Band"]
+material = SubResource("Copper")
+
+[sub_resource type="BoxMesh" id="Light"]
+material = SubResource("Ember")
+
+[node name="VisualRoot" type="Node3D"]
+
+[node name="Plinth" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.22, 0)
+scale = Vector3(1.9, 0.44, 1.65)
+mesh = SubResource("Band")
+
+[node name="Carriage" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.68, 0)
+scale = Vector3(1.44, 0.55, 1.32)
+mesh = SubResource("Plate")
+
+[node name="FeedbackMesh" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.43, 0)
+scale = Vector3(1.68, 1.04, 1.3)
+mesh = SubResource("Band")
+
+[node name="Firebox" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.46, -0.69)
+scale = Vector3(1.17, 0.73, 0.16)
+mesh = SubResource("Plate")
+
+[node name="Core" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.46, -0.79)
+scale = Vector3(0.68, 0.46, 0.08)
+mesh = SubResource("Light")
+
+[node name="Visor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.07, -0.12)
+scale = Vector3(1.19, 0.38, 1.05)
+mesh = SubResource("Plate")
+
+[node name="Sight" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.08, -0.67)
+scale = Vector3(0.87, 0.10, 0.08)
+mesh = SubResource("Light")
+
+[node name="Arm0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.03, 1.23, -0.05)
+scale = Vector3(0.55, 1.02, 0.76)
+rotation_degrees = Vector3(0, 0, -9)
+mesh = SubResource("Plate")
+
+[node name="Cuff0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.1, 1.03, -0.08)
+scale = Vector3(0.65, 0.20, 0.84)
+mesh = SubResource("Band")
+
+[node name="Stack0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.55, 2.15, 0.36)
+scale = Vector3(0.37, 1.1, 0.42)
+mesh = SubResource("Plate")
+
+[node name="StackLip0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.55, 2.69, 0.36)
+scale = Vector3(0.49, 0.18, 0.54)
+mesh = SubResource("Band")
+
+[node name="Coals0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.55, 2.79, 0.36)
+scale = Vector3(0.27, 0.04, 0.31)
+mesh = SubResource("Light")
+
+[node name="Arm1" type="MeshInstance3D" parent="."]
+position = Vector3(1.03, 1.23, -0.05)
+scale = Vector3(0.55, 1.02, 0.76)
+rotation_degrees = Vector3(0, 0, 9)
+mesh = SubResource("Plate")
+
+[node name="Cuff1" type="MeshInstance3D" parent="."]
+position = Vector3(1.1, 1.03, -0.08)
+scale = Vector3(0.65, 0.20, 0.84)
+mesh = SubResource("Band")
+
+[node name="Stack1" type="MeshInstance3D" parent="."]
+position = Vector3(0.55, 2.15, 0.36)
+scale = Vector3(0.37, 1.1, 0.42)
+mesh = SubResource("Plate")
+
+[node name="StackLip1" type="MeshInstance3D" parent="."]
+position = Vector3(0.55, 2.69, 0.36)
+scale = Vector3(0.49, 0.18, 0.54)
+mesh = SubResource("Band")
+
+[node name="Coals1" type="MeshInstance3D" parent="."]
+position = Vector3(0.55, 2.79, 0.36)
+scale = Vector3(0.27, 0.04, 0.31)
+mesh = SubResource("Light")

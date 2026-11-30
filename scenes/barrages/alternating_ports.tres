@@ -1,0 +1,18 @@
+[gd_resource type="MeltdownBarragePattern" load_steps=3 format=3]
+
+[sub_resource type="MeltdownBarrageStep" id="Step1"]
+delay_seconds = 0.9
+muzzle_offset_m = -0.8
+angles_degrees = PackedFloat32Array(-20, 0, 20)
+
+[sub_resource type="MeltdownBarrageStep" id="Step2"]
+delay_seconds = 0.55
+muzzle_offset_m = 0.8
+angles_degrees = PackedFloat32Array(-20, 0, 20)
+
+[resource]
+resource_name = "ALTERNATING PORTS"
+speed_mps = 5.5
+damage = 8
+recovery_seconds = 1.35
+steps = Array[MeltdownBarrageStep]([SubResource("Step1"), SubResource("Step2")])

@@ -1,0 +1,48 @@
+[gd_resource type="MeltdownBarragePattern" load_steps=9 format=3]
+
+[sub_resource type="MeltdownBarrageStep" id="Step1"]
+delay_seconds = 1.05
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(0, -180)
+
+[sub_resource type="MeltdownBarrageStep" id="Step2"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(22.5, -157.5)
+
+[sub_resource type="MeltdownBarrageStep" id="Step3"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(45, -135)
+
+[sub_resource type="MeltdownBarrageStep" id="Step4"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(67.5, -112.5)
+
+[sub_resource type="MeltdownBarrageStep" id="Step5"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(90, -90)
+
+[sub_resource type="MeltdownBarrageStep" id="Step6"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(112.5, -67.5)
+
+[sub_resource type="MeltdownBarrageStep" id="Step7"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(135, -45)
+
+[sub_resource type="MeltdownBarrageStep" id="Step8"]
+delay_seconds = 0.3
+muzzle_offset_m = 0
+angles_degrees = PackedFloat32Array(157.5, -22.5)
+
+[resource]
+resource_name = "TWIN SPIRAL"
+speed_mps = 4.4
+damage = 7
+recovery_seconds = 1.6
+steps = Array[MeltdownBarrageStep]([SubResource("Step1"), SubResource("Step2"), SubResource("Step3"), SubResource("Step4"), SubResource("Step5"), SubResource("Step6"), SubResource("Step7"), SubResource("Step8")])

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "meltdown_sim.h"
+#include "meltdown_barrage.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/audio_stream_player.hpp>
 #include <godot_cpp/classes/audio_stream_wav.hpp>
@@ -52,7 +53,8 @@ namespace godot
         Node3D *player_skin = nullptr;
         // Slots 0..4 match the simulation's enemy kinds, slot 5 is the player.
         static constexpr int player_slot = 5;
-        std::array<Ref<PackedScene>, player_slot + 1> actor_scenes;
+        static constexpr int warden_slot = 6;
+        std::array<Ref<PackedScene>, warden_slot + 1> actor_scenes;
         decltype(actor_scenes) active_actor_scenes;
         void create_player_skin();
         Node3D *create_actor_skin(int slot, Node3D *parent);
@@ -127,6 +129,12 @@ namespace godot
         Ref<StandardMaterial3D> heat_ring_material;
         Ref<StandardMaterial3D> steam_material;
         bool practice = false;
+        bool start_at_boss = false;
+        TypedArray<MeltdownBarragePattern> boss_patterns;
+        Node3D *boundary = nullptr;
+        Node3D *kiln = nullptr;
+        Label *boss_status = nullptr;
+        void refresh_room();
         bool paused = false;
         bool muted = false;
         AudioStreamPlayer *swing_audio = nullptr;
@@ -150,6 +158,7 @@ namespace godot
         MeshInstance3D *box(Node3D *parent, Vector3 position, Vector3 size, const Ref<StandardMaterial3D> &material);
         void draw_sector(MeshInstance3D *target, meltdown::Vec position, meltdown::Vec direction, float radius, float angle);
         void draw_charge(MeshInstance3D *target, const meltdown::Enemy &enemy);
+        void draw_warden_volley(MeshInstance3D *target, const meltdown::Enemy &enemy);
         void draw_ring(MeshInstance3D *target, meltdown::Vec position, float radius, float width, float fraction);
         void update_feedback(float delta);
         void present_environment();
@@ -169,6 +178,22 @@ namespace godot
         Dictionary get_snapshot() const;
         void restart();
         void set_training(bool enabled);
+        void set_boss_patterns(const TypedArray<MeltdownBarragePattern> &value)
+        {
+            boss_patterns = value;
+        }
+        TypedArray<MeltdownBarragePattern> get_boss_patterns() const
+        {
+            return boss_patterns;
+        }
+        void set_start_at_boss(bool enabled)
+        {
+            start_at_boss = enabled;
+        }
+        bool get_start_at_boss() const
+        {
+            return start_at_boss;
+        }
         void set_muted(bool enabled);
         void set_actor_visual(int slot, const Ref<PackedScene> &scene);
         Ref<PackedScene> get_actor_visual(int slot) const;

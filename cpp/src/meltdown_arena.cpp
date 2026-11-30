@@ -69,8 +69,8 @@ void MeltdownArena::_bind_methods()
     ClassDB::bind_method(D_METHOD("set_actor_visual", "slot", "scene"), &MeltdownArena::set_actor_visual);
     ClassDB::bind_method(D_METHOD("get_actor_visual", "slot"), &MeltdownArena::get_actor_visual);
     const char *slots[] = {"training_target_visual", "spark_hound_visual", "blast_node_visual",
-        "forge_gunner_visual", "molten_brute_visual", "player_visual"};
-    for (int slot = 0; slot <= player_slot; ++slot)
+        "forge_gunner_visual", "molten_brute_visual", "player_visual", "kiln_warden_visual"};
+    for (int slot = 0; slot <= warden_slot; ++slot)
     {
         ADD_PROPERTYI(PropertyInfo(Variant::OBJECT, slots[slot], PROPERTY_HINT_RESOURCE_TYPE, "PackedScene"),
             "set_actor_visual", "get_actor_visual", slot);
@@ -81,6 +81,13 @@ void MeltdownArena::_bind_methods()
         "set_dungeon_material", "get_dungeon_material");
     ClassDB::bind_method(D_METHOD("restart"), &MeltdownArena::restart);
     ClassDB::bind_method(D_METHOD("set_training", "enabled"), &MeltdownArena::set_training);
+    ClassDB::bind_method(D_METHOD("set_boss_patterns", "patterns"), &MeltdownArena::set_boss_patterns);
+    ClassDB::bind_method(D_METHOD("get_boss_patterns"), &MeltdownArena::get_boss_patterns);
+    ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "boss_patterns", PROPERTY_HINT_ARRAY_TYPE, "MeltdownBarragePattern"),
+        "set_boss_patterns", "get_boss_patterns");
+    ClassDB::bind_method(D_METHOD("set_start_at_boss", "enabled"), &MeltdownArena::set_start_at_boss);
+    ClassDB::bind_method(D_METHOD("get_start_at_boss"), &MeltdownArena::get_start_at_boss);
+    ADD_PROPERTY(PropertyInfo(Variant::BOOL, "start_at_boss"), "set_start_at_boss", "get_start_at_boss");
     ClassDB::bind_method(D_METHOD("set_muted", "enabled"), &MeltdownArena::set_muted);
     ClassDB::bind_method(D_METHOD("set_pipe_visual", "scene"), &MeltdownArena::set_pipe_visual);
     ClassDB::bind_method(D_METHOD("get_pipe_visual"), &MeltdownArena::get_pipe_visual);
@@ -264,10 +271,14 @@ void MeltdownArena::_ready()
     steam_material = material(Color(0.65, 0.95, 1, 0.3f), true);
     steam_material->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
     const float half = meltdown::arena_half_size;
+    boundary = memnew(Node3D);
+    add_child(boundary);
+    kiln = Object::cast_to<Node3D>(get_node_or_null("Kiln"));
+    boss_status = Object::cast_to<Label>(get_node_or_null("HUD/Boss"));
     for (int side : {-1, 1})
     {
-        box(this, Vector3(side * (half - 0.3f), 0.2, 0), Vector3(0.2, 0.4, half * 2 - 0.4f), cyan);
-        box(this, Vector3(0, 0.2, side * (half - 0.3f)), Vector3(half * 2 - 0.4f, 0.4, 0.2), cyan);
+        box(boundary, Vector3(side * (half - 0.3f), 0.2, 0), Vector3(0.2, 0.4, half * 2 - 0.4f), cyan);
+        box(boundary, Vector3(0, 0.2, side * (half - 0.3f)), Vector3(half * 2 - 0.4f, 0.4, 0.2), cyan);
     }
     player = memnew(Node3D);
     player->set_name("Player");
@@ -348,6 +359,15 @@ void MeltdownArena::update_camera()
 
 void MeltdownArena::_input(const Ref<InputEvent> &event)
 {
+    const Ref<InputEventKey> key = event;
+    if (start_at_boss && !paused && simulation.in_boss_room() && key.is_valid() && key->is_pressed() && !key->is_echo())
+    {
+        const Key code = key->get_physical_keycode();
+        if (code >= KEY_0 && code <= KEY_9)
+        {
+            simulation.preview_barrage(code == KEY_0 ? 9 : code - KEY_1);
+        }
+    }
     const Ref<InputEventMouseMotion> motion = event;
     if (mouse_captured && motion.is_valid())
     {
@@ -373,10 +393,22 @@ void MeltdownArena::restart()
         entry.second->queue_free();
     }
     drop_meshes.clear();
-    clear_dungeon_visuals();
-    clear_environment_visuals();
-    simulation.reset(practice);
-    orbit_yaw = 0;
+    std::vector<meltdown::Barrage> patterns;
+    for (int i = 0; i < boss_patterns.size(); ++i)
+    {
+        Ref<MeltdownBarragePattern> resource = boss_patterns[i];
+        meltdown::Barrage pattern;
+        if (resource.is_valid() && resource->read_pattern(pattern))
+        {
+            patterns.push_back(std::move(pattern));
+        }
+        else
+        {
+            WARN_PRINT("Skipped invalid boss pattern in slot " + String::num_int64(i));
+        }
+    }
+    simulation.reset(practice, start_at_boss, std::move(patterns));
+    refresh_room();
     paused = false;
     steam_left = 0;
     heat_spent_left = 0;
@@ -392,6 +424,7 @@ void MeltdownArena::restart()
     for (const auto &entry : enemy_visuals)
     {
         entry.second.root->queue_free();
+        remove_child(entry.second.warning);
         entry.second.warning->queue_free();
     }
     enemy_visuals.clear();
@@ -414,6 +447,28 @@ void MeltdownArena::set_training(bool enabled)
 {
     practice = enabled;
     restart();
+}
+
+void MeltdownArena::refresh_room()
+{
+    clear_dungeon_visuals();
+    clear_environment_visuals();
+    orbit_yaw = 0;
+    if (kiln)
+    {
+        kiln->set_visible(simulation.in_boss_room());
+    }
+    if (boundary)
+    {
+        const float scale = simulation.floor_half_size() / meltdown::arena_half_size;
+        boundary->set_scale(Vector3(scale, 1, scale));
+    }
+    for (auto &trail : trails)
+    {
+        trail.life = 0;
+    }
+    steam_left = 0;
+    last_trail_position = world(simulation.player);
 }
 
 void MeltdownArena::set_muted(bool enabled)
@@ -475,7 +530,12 @@ void MeltdownArena::_physics_process(double delta)
     const float old_vent = simulation.vent_flash;
     const float old_remaining = simulation.heat.remaining;
     const float old_elapsed = simulation.elapsed;
+    const bool was_boss_room = simulation.in_boss_room();
     simulation.tick(static_cast<float>(delta), command);
+    if (simulation.in_boss_room() != was_boss_room)
+    {
+        refresh_room();
+    }
     const bool vented = simulation.vent_flash > old_vent;
     const bool changed_mode = old_mode != simulation.heat.mode;
     const bool ending = old_mode == meltdown::HeatMode::Overdrive && old_remaining > 1 && simulation.heat.remaining <= 1;
@@ -583,6 +643,45 @@ void MeltdownArena::draw_sector(MeshInstance3D *target, meltdown::Vec position, 
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
     target->set_mesh(mesh);
     target->set_position(world(position, 0.06f));
+}
+
+void MeltdownArena::draw_warden_volley(MeshInstance3D *target, const meltdown::Enemy &enemy)
+{
+    PackedVector3Array vertices;
+    const auto &pattern = simulation.current_barrage(enemy);
+    const auto &step = pattern.steps[enemy.barrage_step];
+    const auto start = step.origin(enemy.position, enemy.direction);
+    const float edge = simulation.floor_half_size();
+    for (float degrees : step.angles)
+    {
+        const auto dir = meltdown::bolt_direction(enemy.direction, degrees);
+        float range = pattern.speed * 5.0f;
+        if (std::abs(dir.x) > 0.001f)
+        {
+            range = std::min(range, (std::copysign(edge, dir.x) - start.x) / dir.x);
+        }
+        if (std::abs(dir.z) > 0.001f)
+        {
+            range = std::min(range, (std::copysign(edge, dir.z) - start.z) / dir.z);
+        }
+        const auto end = start + dir * range;
+        const auto hit = simulation.dungeon.sweep({start.x, 0.65f, start.z}, {end.x, 0.65f, end.z},
+            {0.16f, 0.16f, 0.16f});
+        const Vector3 tip = world(dir) * (range * std::min(1.0f, hit.fraction));
+        const Vector3 side(-dir.z * 0.16f, 0, dir.x * 0.16f);
+        for (const auto &point : {-side, side, tip + side, -side, tip + side, tip - side})
+        {
+            vertices.push_back(point);
+        }
+    }
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX] = vertices;
+    Ref<ArrayMesh> mesh;
+    mesh.instantiate();
+    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    target->set_mesh(mesh);
+    target->set_position(world(start, 0.06f));
 }
 
 void MeltdownArena::draw_charge(MeshInstance3D *target, const meltdown::Enemy &enemy)
@@ -842,7 +941,7 @@ void MeltdownArena::present_enemies()
         {
             visual.root = memnew(Node3D);
             add_child(visual.root);
-            auto *skin = create_actor_skin(enemy.kind, visual.root);
+            auto *skin = create_actor_skin(enemy.kind == meltdown::warden_kind ? warden_slot : enemy.kind, visual.root);
             visual.body = Object::cast_to<MeshInstance3D>(skin->get_node_or_null("FeedbackMesh"));
             if (visual.body)
             {
@@ -855,14 +954,23 @@ void MeltdownArena::present_enemies()
                     visual.armor[i] = Object::cast_to<Node3D>(skin->get_node_or_null("Armor" + String::num_int64(i)));
                 }
             }
-            visual.health = box(visual.root, Vector3(0, enemy.kind == 1 ? 1.35f : 1.6f, 0),
+            visual.health = box(visual.root, Vector3(0, enemy.kind == meltdown::warden_kind ? 3.1f : enemy.kind == 1 ? 1.35f : 1.6f, 0),
                 Vector3(0.85f, 0.07f, 0.08f), cyan);
             visual.warning = memnew(MeshInstance3D);
+            if (enemy.kind == meltdown::warden_kind)
+            {
+                visual.warning->set_name("WardenTelegraph");
+            }
             add_child(visual.warning);
             visual.warning->set_material_override(warning_material);
         }
         visual.root->set_visible(enemy.hp > 0);
         visual.root->set_position(world(enemy.position));
+        if (enemy.kind == meltdown::warden_kind && enemy.warning && enemy.slam)
+        {
+            const float lift = 1.0f - enemy.timer / meltdown::warden_slam_windup;
+            visual.root->set_position(world(enemy.position, 0.65f * lift));
+        }
         visual.root->set_rotation(Vector3(0, std::atan2(-enemy.direction.x, -enemy.direction.z), 0));
         const float hp_ratio = enemy.hp / enemy.max_hp;
         visual.health->set_scale(Vector3(std::max(0.001f, hp_ratio), 1, 1));
@@ -889,6 +997,17 @@ void MeltdownArena::present_enemies()
         if (enemy.warning && enemy.kind == 4)
         {
             draw_charge(visual.warning, enemy);
+        }
+        else if (enemy.warning && enemy.kind == meltdown::warden_kind)
+        {
+            if (enemy.slam)
+            {
+                draw_sector(visual.warning, enemy.position, enemy.direction, meltdown::warden_slam_radius, 360);
+            }
+            else
+            {
+                draw_warden_volley(visual.warning, enemy);
+            }
         }
         else if (enemy.warning)
         {
@@ -979,6 +1098,35 @@ void MeltdownArena::present_fragments()
 
 void MeltdownArena::present_hud()
 {
+    if (boss_status)
+    {
+        const bool active = simulation.in_boss_room() && !simulation.enemies.empty() && !simulation.finished;
+        boss_status->set_visible(active);
+        if (active)
+        {
+            const auto &warden = simulation.enemies.front();
+            String caption = "KILN WARDEN    " + String::num(warden.hp, 0) + " / " + String::num(warden.max_hp, 0);
+            if (warden.warning && warden.slam)
+            {
+                caption += "\nGROUND SLAM   /   JUMP";
+            }
+            else if (warden.barrage_index >= 0)
+            {
+                caption += "\n" + String::num_int64(warden.barrage_index + 1) + "/" +
+                    String::num_int64(simulation.barrage_count()) + "   " +
+                    String::utf8(simulation.current_barrage(warden).name.c_str());
+            }
+            else
+            {
+                caption += "\n" + String::num_int64(simulation.barrage_count()) + " PATTERNS";
+            }
+            if (warden.warning)
+            {
+                caption += "   " + String::num(warden.timer, 1) + "s";
+            }
+            boss_status->set_text(caption);
+        }
+    }
     const bool overdrive = simulation.heat.mode == meltdown::HeatMode::Overdrive;
     const bool cooling = simulation.heat.mode == meltdown::HeatMode::Cooling;
     const auto &heat = simulation.heat;
@@ -989,7 +1137,8 @@ void MeltdownArena::present_hud()
         "\nHP " + String::num(simulation.hp, 0) + "     HEAT " + String::num(heat.value, 0) + "  /  " + state + timer +
         "\nWAVE " + String::num_int64(simulation.wave) + "/5   KILLS " + String::num_int64(simulation.kills) + "   BREAKS " + String::num_int64(simulation.broken_bullets) +
         "   DODGE " + String::num(simulation.dash_cooldown, 1) + "   TIME " + String::num(simulation.elapsed, 0) + "s");
-    message->set_text(String("WASD  MOVE   MOUSE  TURN / AIM   LMB  SLASH   RMB  HEAVY   SHIFT  DASH   SPACE  JUMP\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON"));
+    message->set_text(String("WASD  MOVE   MOUSE  TURN / AIM   LMB  SLASH   RMB  HEAVY   SHIFT  DASH   SPACE  JUMP\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON") +
+        (start_at_boss && simulation.in_boss_room() ? "   1-9 / 0  SELECT PATTERN" : ""));
     if (skills)
     {
         const String q = heat_spent_left > 0 ? "VENT!  -40 HEAT" : overdrive || cooling ? "LOCKED" :
@@ -1066,6 +1215,18 @@ Dictionary MeltdownArena::get_snapshot() const
     result["guard_time"] = simulation.guard_time;
     result["gear_drops"] = static_cast<int>(simulation.drops.size());
     result["projectiles"] = static_cast<int>(simulation.projectiles.size());
+    if (simulation.in_boss_room())
+    {
+        Dictionary bolts;
+        for (const auto &shot : simulation.projectiles)
+        {
+            if (!shot.record)
+            {
+                bolts[shot.id] = world(shot.velocity);
+            }
+        }
+        result["boss_bolts"] = bolts;
+    }
     result["fragments"] = static_cast<int>(simulation.fragments.size());
     result["finished"] = simulation.finished;
     result["won"] = simulation.won;
@@ -1225,7 +1386,8 @@ void MeltdownArena::present_environment()
         if (!simulation.collapses.empty())
             hint = "WALL COLLAPSING! / MOVE AWAY\nFALLING BLOCKS HURT BOTH SIDES";
         else if (hint.is_empty())
-            hint = "1m BLOCKS / ATTACK STONE WALLS\nBREAK SUPPORTS TO DROP BLOCKS";
+            hint = simulation.in_boss_room() ? "KILN CHAMBER\nSTONE COVER BLOCKS VOLLEYS" :
+                "1m BLOCKS / ATTACK STONE WALLS\nBREAK SUPPORTS TO DROP BLOCKS";
         environment_hint->set_text(simulation.finished || simulation.choosing_upgrade ? "" : hint);
     }
     present_blocks();

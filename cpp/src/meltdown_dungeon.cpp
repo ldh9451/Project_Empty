@@ -4,7 +4,25 @@ namespace meltdown
 {
     void Simulation::create_dungeon()
     {
-        dungeon.create_floor();
+        dungeon.create_floor(floor_half_size());
+        if (in_boss_room())
+        {
+            // Short baffles flank the open approach and intercept the Warden's volley.
+            for (int x : {-6, 5})
+            {
+                for (int z : {-5, 3})
+                {
+                    for (int length = 0; length < 3; ++length)
+                    {
+                        for (int y = 0; y < 2; ++y)
+                        {
+                            dungeon.set({x, y, z + length}, {VoxelKind::Stone});
+                        }
+                    }
+                }
+            }
+            return;
+        }
         // Short, open-ended walls leave the original combat routes and camera readable.
         for (const auto origin : {CellPosition{6, 0, -5}, CellPosition{-12, 0, 6}, CellPosition{10, 0, 10}})
         {
