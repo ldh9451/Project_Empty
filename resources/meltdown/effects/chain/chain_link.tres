@@ -1,0 +1,10 @@
+[gd_resource type="TorusMesh" load_steps=2 format=3]
+
+[ext_resource type="Material" path="res://resources/meltdown/effects/chain/chain_iron.tres" id="ChainIron"]
+
+[resource]
+inner_radius = 0.072
+outer_radius = 0.15
+rings = 10
+ring_segments = 5
+material = ExtResource("ChainIron")

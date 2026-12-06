@@ -1,0 +1,13 @@
+[gd_resource type="SphereMesh" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://resources/meltdown/effects/spirit_bolt/spirit_bolt.gdshader" id="spirit"]
+
+[sub_resource type="ShaderMaterial" id="SpiritSurface"]
+shader = ExtResource("spirit")
+
+[resource]
+radius = 0.5
+height = 1
+radial_segments = 12
+rings = 5
+material = SubResource("SpiritSurface")

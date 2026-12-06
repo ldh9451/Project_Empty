@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://resources/meltdown/objects/architecture/palace_gate/palace_gate.tscn" id="gate"]
+
+[node name="PalaceCourtyard" type="Node3D"]
+
+[node name="NorthGate" parent="." instance=ExtResource("gate")]
+position = Vector3(0, 0, -25)
+
+[node name="SouthGate" parent="." instance=ExtResource("gate")]
+position = Vector3(0, 0, 25)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="EastGate" parent="." instance=ExtResource("gate")]
+position = Vector3(25, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="WestGate" parent="." instance=ExtResource("gate")]
+position = Vector3(-25, 0, 0)
+rotation_degrees = Vector3(0, 90, 0)

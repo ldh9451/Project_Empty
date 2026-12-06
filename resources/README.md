@@ -1,6 +1,23 @@
 # 게임 리소스
 
-캐릭터별 리소스는 `characters/<캐릭터명>/`에 모읍니다. 모델·재질·텍스처·애니메이션·배치용 씬을 각각 구분합니다.
+## MELTDOWN 게임 리소스
+
+게임에서 사용하는 리소스는 [meltdown/](meltdown/) 아래에 있습니다. 기본 실행은 `scenes/meltdown.tscn`에서 F5, 보스전 단독 실행은 `scenes/kiln_boss.tscn`에서 F6입니다.
+
+| 편집하려는 대상 | 위치 |
+|---|---|
+| 마당의 궁문 위치, 보스방 장식 | [마당 배치 씬](meltdown/maps/palace_courtyard/palace_courtyard.tscn), [보스방 장식 씬](meltdown/maps/kiln_chamber/kiln_chamber.tscn) |
+| 플레이어 외형과 동작 | [characters/player/](meltdown/characters/player/)의 `player.tscn`, `visuals/`, `animations/`. 현재 방향별 정지 그림은 `visuals/`에 있고 동작 클립은 추후 `animations/`에 추가합니다. |
+| 일반 적·보스 | [characters/enemies/](meltdown/characters/enemies/), [characters/bosses/](meltdown/characters/bosses/) 아래 개체별 폴더. 전용 애니메이션도 해당 개체 아래에 둡니다. |
+| 여러 맵에 배치하는 물건 | [objects/](meltdown/objects/) 아래 건축물 `architecture/`, 파괴물 `destructibles/`, 함정 `traps/`, 일반 물체·연습 표적 `props/` |
+| 적과 플레이어가 함께 쓰는 포신·방패 | [equipment/](meltdown/equipment/) |
+| 사슬 고리·향로 불꽃·도깨비불 외형 | [effects/](meltdown/effects/) 아래 `chain/`, `censer/`, `spirit_bolt/` |
+| 보스 탄막의 각도·속도·발사 순서 | [combat/barrages/](meltdown/combat/barrages/)의 패턴 10종 |
+| 지형·하늘·화면 윤곽 및 공용 재질 | [rendering/](meltdown/rendering/) |
+
+## 외부 캐릭터 원본 팩
+
+외부 팩은 `characters/<캐릭터명>/` 아래에 모델·재질·텍스처·애니메이션·배치용 씬을 함께 보관합니다.
 
 - [SciFi Beast06 Bull](characters/scifi_beast06_bull/README.md): 스킨 3종, 애니메이션 29개.
 - [Zombie Starter](characters/zombie_starter/README.md): MotusMan 모델, 좀비 동작 26종의 제자리/이동 포함 버전 총 52개.

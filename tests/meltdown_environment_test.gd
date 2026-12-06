@@ -67,7 +67,7 @@ func run() -> void:
     for variant in 2:
         game = load("res://scenes/meltdown.tscn").instantiate()
         var suffix := "_alternate" if variant else ""
-        game.pillar_block_visual = load("res://scenes/environment/pillar_block" + suffix + ".tscn")
+        game.pillar_block_visual = load("res://resources/meltdown/objects/destructibles/pillar_block/pillar_block" + suffix + ".tscn")
         root.add_child(game)
         game.set_muted(not "sound" in OS.get_cmdline_user_args())
         game.set_training(true)

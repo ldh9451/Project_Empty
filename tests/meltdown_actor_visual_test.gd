@@ -2,6 +2,15 @@ extends "res://tests/meltdown_playthrough.gd"
 
 const SLOTS := ["training_target_visual", "spark_hound_visual", "blast_node_visual",
     "forge_gunner_visual", "molten_brute_visual", "kiln_warden_visual", "player_visual"]
+const DEFAULT_SCENES := [
+    preload("res://resources/meltdown/objects/props/training_target/training_target.tscn"),
+    preload("res://resources/meltdown/characters/enemies/spark_hound/spark_hound.tscn"),
+    preload("res://resources/meltdown/characters/enemies/blast_node/blast_node.tscn"),
+    preload("res://resources/meltdown/characters/enemies/forge_gunner/forge_gunner.tscn"),
+    preload("res://resources/meltdown/characters/enemies/molten_brute/molten_brute.tscn"),
+    preload("res://resources/meltdown/characters/bosses/kiln_warden/kiln_warden.tscn"),
+    preload("res://resources/meltdown/characters/player/player.tscn")
+]
 
 func check(condition: bool, message: String) -> void:
     if not condition:
@@ -40,10 +49,8 @@ func run() -> void:
             "Default model assigned to " + slot)
     root.add_child(game)
     game.set_muted(true)
-    for slot in SLOTS:
-        var original: PackedScene = game.get(slot)
-        var path := "res://scenes/actors/%s.tscn" % slot.trim_suffix("_visual")
-        check(original != null and original.resource_path == path, "Default scene assigned: " + slot)
+    for index in SLOTS.size():
+        check(game.get(SLOTS[index]) == DEFAULT_SCENES[index], "Default scene assigned: " + SLOTS[index])
     await process_frame
     var baseline := []
     var coverage := {}

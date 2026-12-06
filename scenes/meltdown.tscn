@@ -1,34 +1,36 @@
-[gd_scene load_steps=44 format=3]
+[gd_scene load_steps=42 format=3]
 
 [ext_resource type="GDExtension" path="res://bin/project_h.gdextension" id="1_extension"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/aimed_fan.tres" id="aimed_fan"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/alternating_ports.tres" id="alternating_ports"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/broken_ring.tres" id="broken_ring"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/sweeping_arc.tres" id="sweeping_arc"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/triple_tap.tres" id="triple_tap"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/crossburst.tres" id="crossburst"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/closing_jaws.tres" id="closing_jaws"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/twin_spiral.tres" id="twin_spiral"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/split_gate.tres" id="split_gate"]
-[ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/woven_fan.tres" id="woven_fan"]
-[ext_resource type="PackedScene" path="res://scenes/environment/pressure_pipe.tscn" id="2_pipe"]
-[ext_resource type="PackedScene" path="res://scenes/environment/armor_wall.tscn" id="3_wall"]
-[ext_resource type="PackedScene" path="res://scenes/environment/pillar_block.tscn" id="4_block"]
-[ext_resource type="Shader" path="res://scenes/environment/dungeon_stone.gdshader" id="5_dungeon"]
-[ext_resource type="Shader" path="res://scenes/environment/ink_outline.gdshader" id="6_ink"]
-[ext_resource type="Shader" path="res://scenes/environment/foundry_sky.gdshader" id="sky_shader"]
-[ext_resource type="PackedScene" path="res://scenes/environment/palace_gate.tscn" id="gate"]
-[ext_resource type="Shader" path="res://scenes/actors/spirit_bolt.gdshader" id="spirit"]
-[ext_resource type="PackedScene" path="res://scenes/actors/training_target.tscn" id="actor0"]
-[ext_resource type="PackedScene" path="res://scenes/actors/spark_hound.tscn" id="actor1"]
-[ext_resource type="PackedScene" path="res://scenes/actors/blast_node.tscn" id="actor2"]
-[ext_resource type="PackedScene" path="res://scenes/actors/forge_gunner.tscn" id="actor3"]
-[ext_resource type="PackedScene" path="res://scenes/actors/molten_brute.tscn" id="actor4"]
-[ext_resource type="PackedScene" path="res://scenes/actors/player.tscn" id="actor5"]
-[ext_resource type="PackedScene" path="res://scenes/actors/kiln_warden.tscn" id="warden"]
-[ext_resource type="PackedScene" path="res://scenes/environment/kiln_chamber.tscn" id="kiln"]
-[ext_resource type="Mesh" path="res://scenes/actors/cannon.tres" id="gear_cannon"]
-[ext_resource type="Mesh" path="res://scenes/actors/shield.tres" id="gear_shield"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/aimed_fan.tres" id="aimed_fan"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/alternating_ports.tres" id="alternating_ports"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/broken_ring.tres" id="broken_ring"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/sweeping_arc.tres" id="sweeping_arc"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/triple_tap.tres" id="triple_tap"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/crossburst.tres" id="crossburst"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/closing_jaws.tres" id="closing_jaws"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/twin_spiral.tres" id="twin_spiral"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/split_gate.tres" id="split_gate"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/woven_fan.tres" id="woven_fan"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/objects/traps/pressure_pipe/pressure_pipe.tscn" id="2_pipe"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/objects/destructibles/armor_wall/armor_wall.tscn" id="3_wall"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/objects/destructibles/pillar_block/pillar_block.tscn" id="4_block"]
+[ext_resource type="Shader" path="res://resources/meltdown/rendering/dungeon_stone.gdshader" id="5_dungeon"]
+[ext_resource type="Shader" path="res://resources/meltdown/rendering/ink_outline.gdshader" id="6_ink"]
+[ext_resource type="Shader" path="res://resources/meltdown/rendering/foundry_sky.gdshader" id="sky_shader"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/maps/palace_courtyard/palace_courtyard.tscn" id="courtyard"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/objects/props/training_target/training_target.tscn" id="actor0"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/enemies/spark_hound/spark_hound.tscn" id="actor1"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/enemies/blast_node/blast_node.tscn" id="actor2"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/enemies/forge_gunner/forge_gunner.tscn" id="actor3"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/enemies/molten_brute/molten_brute.tscn" id="actor4"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/player/player.tscn" id="actor5"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/bosses/kiln_warden/kiln_warden.tscn" id="warden"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/maps/kiln_chamber/kiln_chamber.tscn" id="kiln"]
+[ext_resource type="Mesh" path="res://resources/meltdown/equipment/cannon.tres" id="gear_cannon"]
+[ext_resource type="Mesh" path="res://resources/meltdown/equipment/shield.tres" id="gear_shield"]
+[ext_resource type="Material" path="res://resources/meltdown/effects/chain/chain_iron.tres" id="ChainIron"]
+[ext_resource type="Mesh" path="res://resources/meltdown/effects/chain/chain_link.tres" id="Link"]
+[ext_resource type="Mesh" path="res://resources/meltdown/effects/spirit_bolt/spirit_bolt.tres" id="Orb"]
 
 [sub_resource type="ShaderMaterial" id="Ink_material"]
 render_priority = -128
@@ -37,30 +39,8 @@ shader = ExtResource("6_ink")
 [sub_resource type="QuadMesh" id="Ink_quad"]
 size = Vector2(2, 2)
 
-[sub_resource type="StandardMaterial3D" id="ChainIron"]
-albedo_color = Color(0.76, 0.60, 0.37, 1)
-metallic = 0.46
-roughness = 0.4
-
-[sub_resource type="TorusMesh" id="Link"]
-inner_radius = 0.072
-outer_radius = 0.15
-rings = 10
-ring_segments = 5
-material = SubResource("ChainIron")
-
-[sub_resource type="ShaderMaterial" id="SpiritSurface"]
-shader = ExtResource("spirit")
-
-[sub_resource type="SphereMesh" id="Orb"]
-radius = 0.5
-height = 1
-radial_segments = 12
-rings = 5
-material = SubResource("SpiritSurface")
-
 [sub_resource type="BoxMesh" id="StoneInFlight"]
-material = SubResource("ChainIron")
+material = ExtResource("ChainIron")
 
 [sub_resource type="ShaderMaterial" id="Dungeon_material"]
 shader = ExtResource("5_dungeon")
@@ -137,7 +117,7 @@ mouse_filter = 2
 
 [node name="ChainLink" type="MeshInstance3D" parent="."]
 visible = false
-mesh = SubResource("Link")
+mesh = ExtResource("Link")
 
 [node name="HauledStone" type="MeshInstance3D" parent="."]
 visible = false
@@ -145,22 +125,9 @@ mesh = SubResource("StoneInFlight")
 
 [node name="SpiritBolt" type="MeshInstance3D" parent="."]
 visible = false
-mesh = SubResource("Orb")
+mesh = ExtResource("Orb")
 
-[node name="NorthGate" parent="." instance=ExtResource("gate")]
-position = Vector3(0, 0, -25)
-
-[node name="SouthGate" parent="." instance=ExtResource("gate")]
-position = Vector3(0, 0, 25)
-rotation_degrees = Vector3(0, 180, 0)
-
-[node name="EastGate" parent="." instance=ExtResource("gate")]
-position = Vector3(25, 0, 0)
-rotation_degrees = Vector3(0, -90, 0)
-
-[node name="WestGate" parent="." instance=ExtResource("gate")]
-position = Vector3(-25, 0, 0)
-rotation_degrees = Vector3(0, 90, 0)
+[node name="PalaceCourtyard" parent="." instance=ExtResource("courtyard")]
 
 [node name="Boss" type="Label" parent="HUD"]
 visible = false
