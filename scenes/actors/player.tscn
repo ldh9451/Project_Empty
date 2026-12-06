@@ -1,24 +1,110 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Material" path="res://scenes/actors/cool.tres" id="cool"]
 [ext_resource type="Material" path="res://scenes/actors/light.tres" id="light"]
+[ext_resource type="Shader" path="res://scenes/actors/runner_card.gdshader" id="card_shader"]
+[ext_resource type="Texture2D" path="res://scenes/actors/kiln_runner.svg" id="portraits"]
+
+[sub_resource type="ShaderMaterial" id="PortraitMaterial"]
+shader = ExtResource("card_shader")
+shader_parameter/portraits = ExtResource("portraits")
+
+[sub_resource type="QuadMesh" id="Portrait"]
+size = Vector2(1.05, 1.35)
+material = SubResource("PortraitMaterial")
 
 [sub_resource type="BoxMesh" id="Box0"]
-size = Vector3(0.65, 1.1, 0.65)
+size = Vector3(0.22, 0.12, 0.19)
 
 [sub_resource type="BoxMesh" id="Box1"]
-size = Vector3(0.16, 0.18, 1.4)
+size = Vector3(0.2, 0.21, 0.64)
+
+[sub_resource type="StandardMaterial3D" id="CenserBronze"]
+albedo_color = Color(0.69, 0.45, 0.19, 1)
+metallic = 0.55
+roughness = 0.44
+
+[sub_resource type="StandardMaterial3D" id="SacredFire"]
+albedo_color = Color(1, 0.75, 0.22, 1)
+emission_enabled = true
+emission = Color(1, 0.30, 0.04, 1)
+emission_energy_multiplier = 1.7
+
+[sub_resource type="CylinderMesh" id="Bowl"]
+top_radius = 0.20
+bottom_radius = 0.12
+height = 0.20
+radial_segments = 10
+material = SubResource("CenserBronze")
+
+[sub_resource type="TorusMesh" id="Lip"]
+inner_radius = 0.16
+outer_radius = 0.21
+rings = 12
+ring_segments = 5
+material = SubResource("CenserBronze")
+
+[sub_resource type="CylinderMesh" id="Fire"]
+top_radius = 0.018
+bottom_radius = 0.11
+height = 0.28
+radial_segments = 6
+material = SubResource("SacredFire")
+
+[sub_resource type="StandardMaterial3D" id="Indigo"]
+albedo_color = Color(0.12, 0.15, 0.24, 1)
+roughness = 0.82
+
+[sub_resource type="CylinderMesh" id="HatBrim"]
+top_radius = 0.18
+bottom_radius = 0.48
+height = 0.10
+radial_segments = 16
+material = SubResource("Indigo")
+
+[sub_resource type="CylinderMesh" id="HatCrown"]
+top_radius = 0.14
+bottom_radius = 0.20
+height = 0.20
+radial_segments = 12
+material = SubResource("Indigo")
 
 [node name="VisualRoot" type="Node3D"]
 
+[node name="HatBrim" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.20, 0)
+mesh = SubResource("HatBrim")
+
+[node name="HatCrown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.34, 0)
+mesh = SubResource("HatCrown")
+
+[node name="Censer" type="Node3D" parent="."]
+position = Vector3(-0.17, 0.67, 0.18)
+
+[node name="Bowl" type="MeshInstance3D" parent="Censer"]
+mesh = SubResource("Bowl")
+
+[node name="Rim" type="MeshInstance3D" parent="Censer"]
+position = Vector3(0, 0.11, 0)
+mesh = SubResource("Lip")
+
+[node name="Flame" type="MeshInstance3D" parent="Censer"]
+position = Vector3(0, 0.23, 0)
+mesh = SubResource("Fire")
+
+[node name="Runner" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.675, 0)
+mesh = SubResource("Portrait")
+
 [node name="FeedbackMesh" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.65, 0)
+position = Vector3(0.02, 0.62, 0.045)
 mesh = SubResource("Box0")
 material_override = ExtResource("cool")
 
 [node name="WeaponPivot" type="Node3D" parent="."]
 
 [node name="Weapon" type="MeshInstance3D" parent="WeaponPivot"]
-position = Vector3(0.52, 0.75, -0.5)
+position = Vector3(0.43, 0.68, -0.25)
 mesh = SubResource("Box1")
 material_override = ExtResource("light")

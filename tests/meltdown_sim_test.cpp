@@ -471,8 +471,162 @@ void jump_tests()
     check(game.player_height == 0, "Restart during a jump grounds the player");
 }
 
+void gun_and_wire_tests()
+{
+    using namespace meltdown;
+    Simulation game;
+    game.reset();
+    game.enemies.front().position = {0, -8};
+    Input shot;
+    shot.fire = true;
+    shot.fire_target = {0, muzzle_height, -8};
+    game.tick(0.01f, shot);
+    check(game.projectiles.size() == 1 && game.hits == 0 && game.slash.life == 0, "Gun fires a traveling round");
+    for (int i = 0; i < 40; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.hits == 1 && game.heat.value == 10 && game.enemies.front().hp == 90, "Distant gun hit charges once");
+    game.dungeon.set({0, 0, -4}, {VoxelKind::Stone});
+    game.tick(0.01f, shot);
+    for (int i = 0; i < 40; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.dungeon.get({0, 0, -4}).hp == 34 && game.hits == 1, "Cover intercepts rounds");
+    Input hook;
+    hook.grapple = true;
+    hook.wire_target = {24, muzzle_height, 0};
+    game.tick(0.01f, hook);
+    check(!game.pulling && game.player.length() == 0, "Empty aim misses without moving");
+    hook.wire_target = {0, muzzle_height, -9};
+    game.tick(0.01f, hook);
+    check(!game.pulling, "Cover in the muzzle path cannot redirect a hook to another surface");
+    hook.wire_target = {0, muzzle_height, -3};
+    game.tick(0.01f, hook);
+    check(game.pulling && game.wire_cell == CellPosition{0, 0, -4}, "Level wire attaches to nearest cover on a cell seam");
+    game.dungeon.set(game.wire_cell, {});
+    game.tick(0.01f, {});
+    check(!game.pulling, "Losing the attached cell releases the wire");
+    game.reset();
+    const Vec pillar = game.environment.front().position;
+    hook.wire_target = {pillar.x + 0.5f, 3.2f, pillar.z};
+    game.tick(0.01f, hook);
+    check(game.pulling && game.dungeon.get(game.wire_cell).kind == VoxelKind::Pillar && game.wire_cell.y > 1,
+        "Elevated hook catches an upper pillar block");
+    for (int i = 0; i < 50 && game.pulling; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(!game.pulling && game.player_height > 1 && (game.player - game.environment.front().position).length() >= 0.94f,
+        "Wire lifts the player and releases outside the pillar");
+    for (int i = 0; i < 100; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.player_height == 0, "Gravity resumes after the pull");
+    game.reset();
+    hook.wire_target = {3.2f, 0, 0};
+    game.tick(0.01f, hook);
+    check(game.pulling && game.wire_cell.y == -1, "Floor can anchor a wire");
+    Input dodge;
+    dodge.dodge = true;
+    game.tick(0.01f, dodge);
+    check(!game.pulling && game.dash_left > 0, "Dash releases the wire");
+}
+
+void shrine_chain_tests()
+{
+    using namespace meltdown;
+    Simulation game;
+    game.reset();
+    game.player = {3.5f, -7.5f};
+    for (int i = 0; i < 70; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.trial_open && game.player_height < 0 && !game.dungeon.get({3, -1, -8}).solid(),
+        "Marked floor warns and opens a real gap");
+    Input cast;
+    cast.grapple = cast.empty_sight = true;
+    cast.wire_target = {3.5f, 9, -45};
+    game.tick(0.01f, cast);
+    const auto anchor = game.wire_cell;
+    check(game.air_anchor && game.dungeon.get(anchor).kind == VoxelKind::Rune, "Falling player casts one solid rune");
+    for (int i = 0; i < 100 && game.air_anchor; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(!game.dungeon.get(anchor).solid() && game.recoil_left > 0, "Rune contact releases chain into a leap");
+    game.projectiles.push_back({9901, game.player + Vec{0, -2.4f}, {0, 8}, 1});
+    game.tick(0.01f, cast);
+    check(!game.air_anchor && game.anchor_spent, "Cannot chain fresh air anchors before landing");
+    for (int i = 0; i < 340; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.player_height == 0 && game.player.z < -9 && game.hp == 100 && !game.trial_open,
+        "Recoil clears the broken floor and incoming bolt, then the trial resets");
+
+    game.reset();
+    game.player = {6.5f, 0};
+    Input haul;
+    haul.haul = haul.grapple = true;
+    haul.wire_target = {6.5f, 0.5f, -4};
+    game.tick(0.01f, haul);
+    check(game.hauling && !game.pulling && !game.dungeon.get({6, 0, -5}).solid(), "Haul extracts the aimed stone");
+    for (int i = 0; i < 80; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(!game.hauling && game.dungeon.get({6, 0, -2}).kind == VoxelKind::Stone && game.player.z == 0,
+        "Chain deposits the block in front of the stationary player");
+    game.projectiles.push_back({9999, {6.5f, -3.6f}, {0, 20}, 1});
+    for (int i = 0; i < 30; ++i)
+    {
+        game.tick(0.01f, {});
+    }
+    check(game.hp == 100 && game.dungeon.get({6, 0, -2}).hp == 36, "Relocated cover absorbs a real hostile bolt");
+
+    game.reset();
+    game.player = {6.5f, 3};
+    Input swing;
+    swing.wire_target = {6.5f, 2.3f, -4};
+    swing.grapple = swing.chain_held = true;
+    swing.move = {1, 0};
+    for (int i = 0; i < 12; ++i)
+    {
+        game.tick(0.01f, swing);
+        swing.grapple = false;
+    }
+    check(game.pulling && game.player.x > 6.6f, "Lateral steering swings around a fixed anchor");
+    game.tick(0.01f, {});
+    check(!game.pulling && game.recoil_left > 0, "Letting go carries swing momentum into the air");
+
+    game.reset();
+    game.player = {18, 8};
+    Input jump;
+    jump.jump = true;
+    game.tick(0.02f, jump);
+    Input boost;
+    boost.boost = true;
+    for (int i = 0; i < 65; ++i)
+    {
+        game.tick(0.02f, boost);
+    }
+    check(game.censer_cooling > 2 && !game.boosting && game.player.z < -4 && game.heat.value == 0,
+        "Sustained airborne acceleration overheats the censer independently");
+    for (int i = 0; i < 150; ++i)
+    {
+        game.tick(0.02f, {});
+    }
+    check(game.censer_cooling == 0 && game.censer_heat == 0 && game.player_height == 0, "Censer cools and gravity resumes");
+}
+
 int main()
 {
+    shrine_chain_tests();
+    gun_and_wire_tests();
     boss_tests();
     jump_tests();
     gear_tests();

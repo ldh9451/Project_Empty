@@ -122,7 +122,9 @@ namespace meltdown
                 const float high = position[axis] + voxel_size + half[axis];
                 if (std::abs(movement) < 0.000001f)
                 {
-                    if (start[axis] <= low + 0.00001f || start[axis] >= high - 0.00001f)
+                    // A zero-width ray on a cell seam belongs to the cell on its positive side.
+                    if (half[axis] == 0 ? start[axis] < low || start[axis] >= high :
+                        start[axis] <= low + 0.00001f || start[axis] >= high - 0.00001f)
                         leave = -1;
                     continue;
                 }

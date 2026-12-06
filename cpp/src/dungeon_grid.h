@@ -29,7 +29,7 @@ namespace meltdown
 
     enum class VoxelKind
     {
-        Air, Floor, Stone, Pillar
+        Air, Floor, Stone, Pillar, Rune
     };
 
     struct DungeonCell

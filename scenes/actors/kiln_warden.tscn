@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [sub_resource type="StandardMaterial3D" id="Iron"]
 albedo_color = Color(0.18, 0.12, 0.19, 1)
@@ -27,7 +27,46 @@ material = SubResource("Copper")
 [sub_resource type="BoxMesh" id="Light"]
 material = SubResource("Ember")
 
+[sub_resource type="CylinderMesh" id="SpiritHorn"]
+top_radius = 0
+bottom_radius = 0.23
+height = 0.85
+radial_segments = 6
+material = SubResource("Ember")
+
 [node name="VisualRoot" type="Node3D"]
+
+[node name="LeftHorn" type="MeshInstance3D" parent="."]
+position = Vector3(-0.69, 2.46, -0.2)
+rotation_degrees = Vector3(-12, 0, 32)
+mesh = SubResource("SpiritHorn")
+
+[node name="RightHorn" type="MeshInstance3D" parent="."]
+position = Vector3(0.69, 2.46, -0.2)
+rotation_degrees = Vector3(-12, 0, -32)
+mesh = SubResource("SpiritHorn")
+
+[node name="BrowLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-0.4, 1.90, -0.78)
+rotation_degrees = Vector3(0, 0, -19)
+scale = Vector3(0.55, 0.19, 0.22)
+mesh = SubResource("Band")
+
+[node name="BrowRight" type="MeshInstance3D" parent="."]
+position = Vector3(0.4, 1.90, -0.78)
+rotation_degrees = Vector3(0, 0, 19)
+scale = Vector3(0.55, 0.19, 0.22)
+mesh = SubResource("Band")
+
+[node name="SpiritEyeLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-0.36, 1.72, -0.84)
+scale = Vector3(0.23, 0.12, 0.10)
+mesh = SubResource("Light")
+
+[node name="SpiritEyeRight" type="MeshInstance3D" parent="."]
+position = Vector3(0.36, 1.72, -0.84)
+scale = Vector3(0.23, 0.12, 0.10)
+mesh = SubResource("Light")
 
 [node name="Plinth" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.22, 0)

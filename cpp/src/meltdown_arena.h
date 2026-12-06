@@ -25,11 +25,18 @@ namespace godot
         Camera3D *camera = nullptr;
         Transform3D camera_home;
         double orbit_yaw = 0;
+        float orbit_pitch = 0;
         bool mouse_captured = false;
         Label *aim_marker = nullptr;
         Node3D *player = nullptr;
         Node3D *weapon_pivot = nullptr;
         MeshInstance3D *attack_mesh = nullptr;
+        MeshInstance3D *wire = nullptr;
+        std::array<MeshInstance3D *, 48> chain_links{};
+        MeshInstance3D *hauled_block = nullptr;
+        MeshInstance3D *censer_flame = nullptr;
+        Label *censer_status = nullptr;
+        MeshInstance3D *spirit_bolt = nullptr;
         Label *status = nullptr;
         Label *message = nullptr;
         Label *center_message = nullptr;
@@ -147,6 +154,7 @@ namespace godot
         Ref<AudioStreamWAV> warning_sound;
         void setup_input();
         void update_camera();
+        std::array<float, 3> reticle_target(bool include_enemies, bool *empty = nullptr) const;
         void capture_mouse(bool capture);
         void present();
         void present_player();

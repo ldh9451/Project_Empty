@@ -52,7 +52,9 @@ void MeltdownArena::present_dungeon()
             if (!cell.solid() || cell.kind == meltdown::VoxelKind::Pillar)
                 continue;
             const auto p = origin + meltdown::CellPosition{i % n, i / n % n, i / (n * n)};
-            const Color color = cell.warning ? Color(1, 0.55, 0.12) : cell.hp < 44 ? Color(0.65, 0.35, 0.19) :
+            const Color color = cell.warning ? Color(1, 0.55, 0.12) :
+                cell.kind == meltdown::VoxelKind::Rune || cell.owner == -1 ? Color(0.03, 0.2, 1) :
+                cell.hp < 44 ? Color(0.65, 0.35, 0.19) :
                 cell.kind == meltdown::VoxelKind::Floor ? Color(0.035, 0.045, 0.06) : Color(0.28, 0.30, 0.32);
             for (const auto direction : meltdown::DungeonGrid::neighbors)
             {

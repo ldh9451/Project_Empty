@@ -27,6 +27,8 @@ namespace meltdown
     constexpr float block_radius = 0.68f;
     constexpr float block_half_height = voxel_size * 0.5f;
     constexpr float block_damage = 18.0f;
+    constexpr float muzzle_height = 0.65f;
+    constexpr float wire_range = 16.0f;
 
     struct Vec
     {
@@ -135,6 +137,14 @@ namespace meltdown
         bool pickup = false;
         bool use_gear = false;
         bool jump = false;
+        bool fire = false;
+        bool grapple = false;
+        std::array<float, 3> fire_target{};
+        std::array<float, 3> wire_target{};
+        bool haul = false;
+        bool boost = false;
+        bool empty_sight = false;
+        bool chain_held = false;
     };
 
     enum class GearKind
@@ -212,6 +222,9 @@ namespace meltdown
         float radius = 0.16f;
         float damage = 8;
         std::shared_ptr<AttackRecord> record;
+        float height = muzzle_height;
+        float vertical_speed = 0;
+        bool gun_round = false;
     };
 
     struct Fragment
@@ -278,8 +291,16 @@ namespace meltdown
         float jump_speed = 0;
         float previous_height = 0;
         void update_jump(bool pressed, float delta);
+        bool standing() const;
         void move_player(Vec displacement);
         void start_attack(bool heavy);
+        void fire_round(const std::array<float, 3> &target);
+        void pull_wire(float delta, const Input &input);
+        void start_air_anchor();
+        void advance_relics(float delta);
+        void start_haul(CellPosition source);
+        void set_trial_floor(bool present, bool warning);
+        bool can_deposit(CellPosition cell) const;
         void resolve_attack();
         void update_gear(const Input &input, float delta);
         void damage_enemy(Enemy &enemy, float damage, const std::shared_ptr<AttackRecord> &record);
@@ -307,6 +328,26 @@ namespace meltdown
     public:
         Vec player;
         float player_height = 0;
+        bool pulling = false;
+        bool air_anchor = false;
+        bool anchor_spent = false;
+        float recoil_left = 0;
+        Vec recoil_direction;
+        Vec swing_velocity;
+        bool boosting = false;
+        float censer_heat = 0;
+        float censer_cooling = 0;
+        bool hauling = false;
+        float haul_progress = 0;
+        float haul_distance = 0;
+        CellPosition haul_from, haul_to;
+        DungeonCell hauled_stone;
+        float trial_timer = 0;
+        bool trial_open = false;
+        CellPosition wire_cell;
+        std::array<float, 3> wire_anchor{};
+        GridHit trace_wire(const std::array<float, 3> &target, std::array<float, 3> &point) const;
+        float sight_fraction(const std::array<float, 3> &start, const std::array<float, 3> &end, bool include_enemies) const;
         Vec aim = {0, -1};
         float hp = 100;
         float cooldown = 0;

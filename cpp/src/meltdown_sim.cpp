@@ -28,6 +28,33 @@ namespace meltdown
             return t >= 0 && t <= 1 ? t : 2;
         }
 
+        float enemy_entry(Vec start, Vec end, float height, float end_height, float radius, const Enemy &enemy)
+        {
+            float begin = 0, finish = 1;
+            const float bottom = -radius;
+            const float top = (enemy.kind == warden_kind ? 2.6f : 1.3f) + radius;
+            const float dy = end_height - height;
+            if (std::abs(dy) > 0.00001f)
+            {
+                const float a = (bottom - height) / dy;
+                const float b = (top - height) / dy;
+                begin = std::max(begin, std::min(a, b));
+                finish = std::min(finish, std::max(a, b));
+            }
+            else if (height < bottom || height > top)
+            {
+                return 2;
+            }
+            if (begin > finish)
+            {
+                return 2;
+            }
+            const Vec motion = end - start;
+            const float t = circle_entry(start + motion * begin, start + motion * finish,
+                enemy.position, radius + enemy.radius);
+            return t <= 1 ? begin + t * (finish - begin) : 2;
+        }
+
         float bullet_contact(Vec start, Vec end, float feet_start, float feet_end, float radius)
         {
             const float top = 0.6f + radius;
@@ -134,7 +161,7 @@ namespace meltdown
 
     Vec Simulation::constrain_walls(Vec position, float radius, float foot_height) const
     {
-        const auto lo = DungeonGrid::world_cell(position.x - radius, 0, position.z - radius);
+        const auto lo = DungeonGrid::world_cell(position.x - radius, foot_height + 0.0001f, position.z - radius);
         const auto hi = DungeonGrid::world_cell(position.x + radius, foot_height + 1.2f - 0.0001f, position.z + radius);
         for (const auto p : dungeon.occupied(lo, hi))
         {
@@ -157,8 +184,11 @@ namespace meltdown
         }
         for (const auto &object : environment)
         {
-            if (!object.blocking())
+            if (!object.blocking() || (object.kind == EnvironmentKind::Pillar &&
+                foot_height >= pillar_block_count * pillar_layer_spacing))
+            {
                 continue;
+            }
             const Vec local = position - object.position;
             const Vec closest = {std::clamp(local.x, -object.half_size.x, object.half_size.x),
                 std::clamp(local.z, -object.half_size.z, object.half_size.z)};
@@ -526,6 +556,13 @@ namespace meltdown
 
     void Simulation::spawn_wave()
     {
+        if (air_anchor)
+        {
+            dungeon.set(wire_cell, {});
+        }
+        air_anchor = boosting = false;
+        recoil_left = 0;
+        pulling = false;
         if (in_boss_room())
         {
             environment.clear();
@@ -535,6 +572,8 @@ namespace meltdown
             player = {0, 6};
             aim = {0, -1};
             player_height = previous_height = jump_speed = 0;
+            hauling = trial_open = anchor_spent = false;
+            trial_timer = 0;
             create_dungeon();
             spawn_enemy(warden_kind, {0, -2});
             return;
@@ -665,14 +704,29 @@ namespace meltdown
         }
     }
 
+    bool Simulation::standing() const
+    {
+        if (jump_speed != 0)
+        {
+            return false;
+        }
+        if (player_height == 0 && !trial_open)
+        {
+            return true;
+        }
+        return dungeon.sweep({player.x, player_height + 0.01f, player.z}, {player.x, player_height - 0.01f, player.z},
+            {0.44f, 0.0f, 0.44f}, 0, true).fraction <= 1;
+    }
+
     void Simulation::update_jump(bool pressed, float delta)
     {
         previous_height = player_height;
-        if (pressed && player_height == 0)
+        const bool pit = trial_open && player.x > 2.44f && player.x < 4.56f && player.z > -8.56f && player.z < -6.44f;
+        if (pressed && standing())
         {
             jump_speed = 6;
         }
-        if (player_height == 0 && jump_speed == 0)
+        if (player_height == 0 && jump_speed == 0 && !pit)
         {
             return;
         }
@@ -697,11 +751,155 @@ namespace meltdown
                 }
             }
         }
-        player_height = std::max(0.0f, next);
+        if (next < player_height && player_height > 0)
+        {
+            const auto landing = dungeon.sweep({player.x, player_height + 0.001f, player.z},
+                {player.x, next, player.z}, {0.44f, 0.0f, 0.44f}, 0, true);
+            if (landing.fraction <= 1)
+            {
+                next = float(landing.cell.y + 1);
+                jump_speed = 0;
+            }
+        }
+        player_height = pit ? next : std::max(0.0f, next);
+        if (player_height < -3.0f)
+        {
+            player = in_boss_room() ? Vec{0, 6} : Vec{};
+            player_height = previous_height = 0;
+            damage_player(12);
+            recoil_left = 0;
+        }
         if (player_height == 0)
         {
             jump_speed = 0;
         }
+    }
+
+    GridHit Simulation::trace_wire(const std::array<float, 3> &target, std::array<float, 3> &point) const
+    {
+        const std::array<float, 3> start = {player.x, player_height + muzzle_height, player.z};
+        const float distance = std::hypot(target[0] - start[0], target[1] - start[1], target[2] - start[2]);
+        if (distance < 0.001f || distance > wire_range + 0.001f)
+        {
+            return {};
+        }
+        // Reach slightly inside the selected face so floor and negative-facing surfaces are included.
+        const float reach = std::min(wire_range, distance + 0.005f) / distance;
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            point[axis] = start[axis] + (target[axis] - start[axis]) * reach;
+        }
+        const auto hit = dungeon.sweep(start, point, {0, 0, 0}, 0, true);
+        if (hit.fraction <= 1)
+        {
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                point[axis] = start[axis] + (point[axis] - start[axis]) * hit.fraction;
+            }
+            // A nearer obstruction must not pull the player to a different spot than the reticle.
+            if (std::hypot(point[0] - target[0], point[1] - target[1], point[2] - target[2]) > 0.02f)
+            {
+                return {};
+            }
+        }
+        return hit;
+    }
+
+    float Simulation::sight_fraction(const std::array<float, 3> &start, const std::array<float, 3> &end, bool include_enemies) const
+    {
+        float nearest = std::min(1.0f, dungeon.sweep(start, end, {0, 0, 0}, 0, true).fraction);
+        if (!include_enemies)
+        {
+            return nearest;
+        }
+        for (const auto &enemy : enemies)
+        {
+            if (enemy.hp > 0)
+            {
+                nearest = std::min(nearest, enemy_entry({start[0], start[2]}, {end[0], end[2]}, start[1], end[1], 0, enemy));
+            }
+        }
+        return nearest;
+    }
+
+    void Simulation::pull_wire(float delta, const Input &input)
+    {
+        if (!dungeon.get(wire_cell).solid())
+        {
+            pulling = false;
+            return;
+        }
+        const Vec offset = Vec{wire_anchor[0], wire_anchor[2]} - player;
+        const float rise = std::max(0.0f, wire_anchor[1] - muzzle_height) - player_height;
+        const float distance = std::hypot(offset.length(), rise);
+        if (distance <= 0.5f)
+        {
+            pulling = false;
+            return;
+        }
+        const Vec radial = offset.normalized();
+        const Vec side = input.move - radial * input.move.dot(radial);
+        if (input.chain_held && !air_anchor)
+        {
+            swing_velocity = swing_velocity - radial * swing_velocity.dot(radial);
+            swing_velocity = swing_velocity + side * (26 * delta);
+            if (swing_velocity.length() > 8)
+            {
+                swing_velocity = swing_velocity.normalized() * 8;
+            }
+        }
+        else if (!air_anchor && swing_velocity.length() > 0.6f)
+        {
+            recoil_direction = swing_velocity * 0.1f;
+            recoil_left = 0.35f;
+            jump_speed = 4.5f;
+            pulling = false;
+            return;
+        }
+        const float reel_speed = swing_velocity.length() > 0.6f ? 7.0f : 18.0f;
+        const float step = std::min(reel_speed * delta, distance - 0.48f) / distance;
+        const Vec end = player + offset * step;
+        const auto hit = dungeon.sweep({player.x, player_height + 0.6f, player.z},
+            {end.x, player_height + 0.6f + rise * step, end.z}, {0.45f, 0.599f, 0.45f}, 0, true);
+        const float fraction = step * std::min(1.0f, hit.fraction);
+        const Vec before = player;
+        player_height += rise * fraction;
+        move_player(offset * fraction);
+        if (hit.fraction <= 1 || ((player - before) - offset * fraction).length() > 0.01f)
+        {
+            pulling = false;
+            if (air_anchor && hit.fraction <= 1 && hit.cell == wire_cell)
+            {
+                jump_speed = 7.2f;
+                recoil_left = 0.42f;
+            }
+        }
+        else if (pulling && !air_anchor)
+        {
+            move_player(swing_velocity * delta);
+        }
+    }
+
+    void Simulation::fire_round(const std::array<float, 3> &target)
+    {
+        const Vec horizontal = Vec{target[0], target[2]} - player;
+        const float rise = target[1] - (player_height + muzzle_height);
+        const float distance = std::hypot(horizontal.length(), rise);
+        if (projectiles.size() >= 256 || distance < 0.001f)
+        {
+            return;
+        }
+        attack = {};
+        attack.id = next_id++;
+        auto record = std::make_shared<AttackRecord>();
+        record->id = attack.id;
+        record->generation = heat.generation;
+        record->heat = 10;
+        const float speed = 24;
+        projectiles.push_back({next_id++, player, horizontal * (speed / distance),
+            0.75f * (1 + 0.15f * range_upgrades), 0.12f, heat.tier() == 4 ? 15.0f : 10.0f,
+            record, player_height + muzzle_height, speed * rise / distance, true});
+        cooldown = 0.28f;
     }
 
     void Simulation::start_attack(bool heavy)
@@ -1092,15 +1290,20 @@ namespace meltdown
                 continue;
             const Vec start = projectile.position;
             const Vec end = start + projectile.velocity * std::min(delta, projectile.life);
+            const float end_height = projectile.height + projectile.vertical_speed * std::min(delta, projectile.life);
             const float travel = std::min(delta, projectile.life) / delta;
             float nearest = 2;
             EnvironmentObject *obstacle = nullptr;
             Enemy *first = nullptr;
-            const auto voxel_hit = dungeon.sweep({start.x, 0.65f, start.z}, {end.x, 0.65f, end.z},
-                {projectile.radius, projectile.radius, projectile.radius});
+            const auto voxel_hit = dungeon.sweep({start.x, projectile.height, start.z}, {end.x, end_height, end.z},
+                {projectile.radius, projectile.radius, projectile.radius}, 0, projectile.gun_round);
             bool hit_voxel = false;
             for (auto &object : environment)
             {
+                if (projectile.gun_round && object.kind == EnvironmentKind::Pillar)
+                {
+                    continue; // The 3D voxel hit below identifies the pillar and its owner.
+                }
                 float t = 2;
                 if (object.blocking())
                     t = wall_entry(start, end, object, projectile.radius);
@@ -1125,7 +1328,7 @@ namespace meltdown
                     const auto &ids = projectile.record->hit_ids;
                     if (enemy.hp <= 0 || std::find(ids.begin(), ids.end(), enemy.id) != ids.end())
                         continue;
-                    const float t = circle_entry(start, end, enemy.position, projectile.radius + enemy.radius);
+                    const float t = enemy_entry(start, end, projectile.height, end_height, projectile.radius, enemy);
                     if (t < nearest)
                     {
                         first = &enemy;
@@ -1167,11 +1370,27 @@ namespace meltdown
             }
             if (hit_voxel)
             {
-                damage_voxel(voxel_hit.cell, projectile.damage, projectile.record);
-                warn_unsupported();
+                const auto cell = dungeon.get(voxel_hit.cell);
+                if (cell.kind == VoxelKind::Pillar)
+                {
+                    for (auto &object : environment)
+                    {
+                        if (object.id == cell.owner)
+                        {
+                            damage_environment(object, projectile.damage, projectile.record);
+                            break;
+                        }
+                    }
+                }
+                else if (cell.kind == VoxelKind::Stone)
+                {
+                    damage_voxel(voxel_hit.cell, projectile.damage, projectile.record);
+                    warn_unsupported();
+                }
                 projectile.life = 0;
             }
             projectile.position = end;
+            projectile.height = end_height;
             projectile.life -= delta;
             if (std::abs(end.x) > floor_half_size() || std::abs(end.z) > floor_half_size())
                 projectile.life = 0;
@@ -1255,14 +1474,78 @@ namespace meltdown
         const float dash_time = std::min(dash_left, delta);
         dashing_this_tick = dash_time > 0;
         const Vec old_player = player;
-        update_jump(input.jump, delta);
-        move_player(dash_direction * (15.0f * dash_time) +
-            input.move.normalized() * (5.0f * (delta - dash_time)));
+        advance_relics(delta);
+        const bool grounded = standing();
+        if (grounded && !pulling)
+        {
+            anchor_spent = false;
+        }
+        censer_cooling = std::max(0.0f, censer_cooling - delta);
+        boosting = input.boost && !grounded && !pulling && !dashing_this_tick && censer_cooling == 0;
+        if (boosting)
+        {
+            censer_heat = std::min(100.0f, censer_heat + 80 * delta);
+            jump_speed = std::max(jump_speed, 0.2f);
+            if (censer_heat >= 100)
+            {
+                censer_cooling = 2.5f;
+                boosting = false;
+            }
+        }
+        else
+        {
+            censer_heat = std::max(0.0f, censer_heat - (censer_cooling > 0 ? 40 : 30) * delta);
+        }
+        if (dashing_this_tick)
+        {
+            pulling = false;
+            recoil_left = 0;
+        }
+        else if (input.grapple && !pulling && !hauling)
+        {
+            swing_velocity = {};
+            const auto hit = trace_wire(input.wire_target, wire_anchor);
+            if (hit.fraction <= 1)
+            {
+                if (input.haul)
+                {
+                    start_haul(hit.cell);
+                }
+                else
+                {
+                    wire_cell = hit.cell;
+                    pulling = true;
+                    jump_speed = 0;
+                    recoil_left = 0;
+                }
+            }
+            else if (!input.haul && !grounded && (player_height < 0 || input.empty_sight))
+            {
+                start_air_anchor();
+            }
+        }
+        if (pulling)
+        {
+            previous_height = player_height;
+            pull_wire(delta, input);
+        }
+        else
+        {
+            update_jump(input.jump, delta);
+            const Vec stride = boosting ? aim * 11 : input.move.normalized() * 5;
+            move_player(dash_direction * (15.0f * dash_time) + stride * (delta - dash_time) +
+                recoil_direction * (10 * std::min(delta, recoil_left)));
+            recoil_left = std::max(0.0f, recoil_left - delta);
+        }
         dash_left = std::max(0.0f, dash_left - delta);
         update_gear(input, delta);
         update_environment(delta);
         update_dungeon(delta);
-        if (cooldown <= 0 && dash_time == 0 && !finished && (input.light || input.heavy))
+        if (cooldown <= 0 && dash_time == 0 && !finished && input.fire)
+        {
+            fire_round(input.fire_target);
+        }
+        else if (cooldown <= 0 && dash_time == 0 && !finished && (input.light || input.heavy))
             start_attack(input.heavy);
         if (attack.pending)
         {
@@ -1273,6 +1556,10 @@ namespace meltdown
         update_enemies(delta);
         update_projectiles(delta, old_player);
         update_falling_blocks(delta, old_player);
+        if (finished || (pulling && !dungeon.get(wire_cell).solid()))
+        {
+            pulling = false;
+        }
         if (!training)
         {
             enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
@@ -1282,6 +1569,7 @@ namespace meltdown
                 }), enemies.end());
             if (enemies.empty() && !finished)
             {
+                pulling = false;
                 if (in_boss_room())
                 {
                     won = true;
@@ -1301,6 +1589,15 @@ namespace meltdown
                     vent_flash = 0;
                 }
             }
+        }
+        if (air_anchor && !pulling)
+        {
+            dungeon.set(wire_cell, {});
+            air_anchor = false;
+        }
+        if (finished || choosing_upgrade)
+        {
+            boosting = false;
         }
     }
 }

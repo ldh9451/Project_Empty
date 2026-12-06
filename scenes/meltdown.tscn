@@ -1,4 +1,4 @@
-[gd_scene load_steps=34 format=3]
+[gd_scene load_steps=44 format=3]
 
 [ext_resource type="GDExtension" path="res://bin/project_h.gdextension" id="1_extension"]
 [ext_resource type="MeltdownBarragePattern" path="res://scenes/barrages/aimed_fan.tres" id="aimed_fan"]
@@ -16,6 +16,9 @@
 [ext_resource type="PackedScene" path="res://scenes/environment/pillar_block.tscn" id="4_block"]
 [ext_resource type="Shader" path="res://scenes/environment/dungeon_stone.gdshader" id="5_dungeon"]
 [ext_resource type="Shader" path="res://scenes/environment/ink_outline.gdshader" id="6_ink"]
+[ext_resource type="Shader" path="res://scenes/environment/foundry_sky.gdshader" id="sky_shader"]
+[ext_resource type="PackedScene" path="res://scenes/environment/palace_gate.tscn" id="gate"]
+[ext_resource type="Shader" path="res://scenes/actors/spirit_bolt.gdshader" id="spirit"]
 [ext_resource type="PackedScene" path="res://scenes/actors/training_target.tscn" id="actor0"]
 [ext_resource type="PackedScene" path="res://scenes/actors/spark_hound.tscn" id="actor1"]
 [ext_resource type="PackedScene" path="res://scenes/actors/blast_node.tscn" id="actor2"]
@@ -34,13 +37,44 @@ shader = ExtResource("6_ink")
 [sub_resource type="QuadMesh" id="Ink_quad"]
 size = Vector2(2, 2)
 
+[sub_resource type="StandardMaterial3D" id="ChainIron"]
+albedo_color = Color(0.76, 0.60, 0.37, 1)
+metallic = 0.46
+roughness = 0.4
+
+[sub_resource type="TorusMesh" id="Link"]
+inner_radius = 0.072
+outer_radius = 0.15
+rings = 10
+ring_segments = 5
+material = SubResource("ChainIron")
+
+[sub_resource type="ShaderMaterial" id="SpiritSurface"]
+shader = ExtResource("spirit")
+
+[sub_resource type="SphereMesh" id="Orb"]
+radius = 0.5
+height = 1
+radial_segments = 12
+rings = 5
+material = SubResource("SpiritSurface")
+
+[sub_resource type="BoxMesh" id="StoneInFlight"]
+material = SubResource("ChainIron")
+
 [sub_resource type="ShaderMaterial" id="Dungeon_material"]
 shader = ExtResource("5_dungeon")
 
+[sub_resource type="ShaderMaterial" id="FoundryAtmosphere"]
+shader = ExtResource("sky_shader")
+
+[sub_resource type="Sky" id="FoundrySky"]
+sky_material = SubResource("FoundryAtmosphere")
+
 [sub_resource type="Environment" id="Environment_arena"]
-background_mode = 1
-background_color = Color(0.12, 0.07, 0.16, 1)
-ambient_light_source = 3
+background_mode = 2
+sky = SubResource("FoundrySky")
+ambient_light_source = 2
 ambient_light_color = Color(0.42, 0.29, 0.52, 1)
 ambient_light_energy = 0.35
 tonemap_mode = 0
@@ -87,10 +121,46 @@ environment = SubResource("Environment_arena")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-55, -25, 0)
+light_color = Color(1, 0.91, 0.81, 1)
 light_energy = 1.0
 shadow_enabled = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Censer" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 138.0
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.83, 0.51, 1)
+theme_override_constants/outline_size = 3
+mouse_filter = 2
+
+[node name="ChainLink" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("Link")
+
+[node name="HauledStone" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("StoneInFlight")
+
+[node name="SpiritBolt" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("Orb")
+
+[node name="NorthGate" parent="." instance=ExtResource("gate")]
+position = Vector3(0, 0, -25)
+
+[node name="SouthGate" parent="." instance=ExtResource("gate")]
+position = Vector3(0, 0, 25)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="EastGate" parent="." instance=ExtResource("gate")]
+position = Vector3(25, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="WestGate" parent="." instance=ExtResource("gate")]
+position = Vector3(-25, 0, 0)
+rotation_degrees = Vector3(0, 90, 0)
 
 [node name="Boss" type="Label" parent="HUD"]
 visible = false
@@ -107,6 +177,16 @@ theme_override_font_sizes/font_size = 23
 mouse_filter = 2
 
 [node name="Aim" type="Label" parent="HUD"]
+anchor_left = 0.50
+anchor_right = 0.50
+anchor_top = 0.48
+anchor_bottom = 0.48
+offset_left = -12.0
+offset_top = -14.0
+offset_right = 12.0
+offset_bottom = 14.0
+horizontal_alignment = 1
+vertical_alignment = 1
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.13, 1)
 theme_override_constants/outline_size = 3

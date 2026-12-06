@@ -18,6 +18,12 @@ func key_event(code: Key, pressed: bool) -> void:
     event.pressed = pressed
     Input.parse_input_event(event)
 
+func mouse_button(button: MouseButton, pressed: bool) -> void:
+    var event := InputEventMouseButton.new()
+    event.button_index = button
+    event.pressed = pressed
+    Input.parse_input_event(event)
+
 func run() -> void:
     var packed := load("res://scenes/meltdown.tscn") as PackedScene
     check(packed != null, "MELTDOWN scene loads")
@@ -36,18 +42,28 @@ func run() -> void:
     var camera: Camera3D = game.get_node("Camera")
     var camera_offset := camera.position - start
     var initial_view := camera.transform
+    var marker: Label = game.get_node("HUD/Aim")
+    var fixed_pixel := marker.get_global_rect().get_center()
+    check((fixed_pixel / root.get_visible_rect().size).distance_to(Vector2(0.5, 0.48)) < 0.002 and
+        fixed_pixel.x > camera.unproject_position(start).x, "Reticle is anchored to the right of the player")
     var windowed := DisplayServer.get_name() != "headless"
     if windowed:
         check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Combat captures the mouse")
     Mouse.move(game, Vector2(TAU / 0.0025, 0))
     check(camera.transform.is_equal_approx(initial_view), "A full orbit returns to the same shoulder framing")
-    Mouse.move(game, Vector2(640, 250))
+    Mouse.move(game, Vector2(640, 0))
     var turn := Basis(Vector3.UP, -1.6)
     check(camera.basis.is_equal_approx(turn * initial_view.basis) and
         camera.position.is_equal_approx(start + turn * camera_offset), "Right mouse motion orbits horizontally at fixed height and pitch")
     var turned := camera.transform
-    Mouse.move(game, Vector2(0, -900))
-    check(camera.transform.is_equal_approx(turned), "Vertical mouse motion leaves the camera level")
+    Mouse.move(game, Vector2(0, -2000))
+    var up := camera.transform
+    check(is_equal_approx(camera.basis.get_euler().x, deg_to_rad(6)) and camera.position.y > 0,
+        "Looking up stops at six degrees above horizontal and stays above the floor")
+    Mouse.move(game, Vector2(0, -1000))
+    check(camera.transform.is_equal_approx(up), "Excess upward movement stays clamped")
+    Mouse.move(game, Vector2(0, 2000))
+    check(is_equal_approx(camera.basis.get_euler().x, deg_to_rad(-38)), "Looking down stops at 38 degrees")
     Input.action_press("md_forward")
     for i in 10:
         await physics_frame
@@ -59,6 +75,7 @@ func run() -> void:
     check(facing.dot(forward.normalized()) > 0.999, "Combat aim follows the rotated view")
     check(displacement.length() > 0.3 and displacement.normalized().dot(forward.normalized()) > 0.999,
         "W follows the rotated view")
+    check(fixed_pixel.is_equal_approx(marker.get_global_rect().get_center()), "Moving and pitching preserve the HUD anchor")
     game.restart()
     check(camera.transform.is_equal_approx(initial_view), "Restart restores the authored view")
     key_event(KEY_SPACE, true)
@@ -98,6 +115,75 @@ func run() -> void:
         await physics_frame
     Input.action_release("md_heavy")
     check(game.get_snapshot().hits == 1 and game.get_snapshot().heat == 20, "Mouse aim and real heavy input damage target and charge heat")
+    game.restart()
+    Mouse.aim_reticle(game, Vector3(0, 0.65, -2))
+    mouse_button(MOUSE_BUTTON_LEFT, true)
+    for i in 10:
+        await physics_frame
+    mouse_button(MOUSE_BUTTON_LEFT, false)
+    check(game.get_snapshot().hits == 1 and game.get_snapshot().heat == 10, "Physical left button shoots a round")
+    Mouse.aim_reticle(game, Vector3(-3.5, 1.65, -1.5))
+    var launch_camera := camera.global_transform
+    var pillar_face = AABB(Vector3(-4, 0, -2), Vector3(1, 5, 1)).intersects_ray(
+        launch_camera.origin, camera.project_ray_normal(fixed_pixel))
+    check(pillar_face != null, "Fixed screen ray points at the pillar face")
+    mouse_button(MOUSE_BUTTON_RIGHT, true)
+    for i in 4:
+        await physics_frame
+    check(game.get_snapshot().grappling and game.get_node("GrappleWire").visible and game.get_snapshot().player.y > 0.1,
+        "Physical right button attaches to the pillar and pulls upward with a visible cable")
+    check(fixed_pixel.is_equal_approx(marker.get_global_rect().get_center()), "Grapple and target depth leave the reticle fixed")
+    var cable: MeshInstance3D = game.get_node("GrappleWire")
+    var endpoint := cable.to_global(Vector3(0, 0, -0.5))
+    check(pillar_face != null and endpoint.distance_to(pillar_face) < 0.025, "Cable ends at the surface selected on screen")
+    if "capture" in OS.get_cmdline_user_args():
+        await RenderingServer.frame_post_draw
+        check(root.get_texture().get_image().save_png("res://cpp/.cache/meltdown-wire.png") == OK, "Grapple capture saves")
+    for i in 40:
+        await physics_frame
+    mouse_button(MOUSE_BUTTON_RIGHT, false)
+    check(not game.get_snapshot().grappling and not game.get_node("GrappleWire").visible, "Holding RMB does not refire")
+    await physics_frame
+    game.restart()
+    Mouse.aim_reticle(game, Vector3(6.01, 1.4, -4.35))
+    key_event(KEY_CTRL, true)
+    mouse_button(MOUSE_BUTTON_RIGHT, true)
+    for i in 3:
+        await physics_frame
+    check(game.get_snapshot().hauling and game.get_node("HauledStone").visible,
+        "Ctrl and right mouse reel an upper stone from the wall")
+    mouse_button(MOUSE_BUTTON_RIGHT, false)
+    key_event(KEY_CTRL, false)
+    for i in 90:
+        await physics_frame
+    check(not game.get_snapshot().hauling and game.get_snapshot().player.is_equal_approx(start),
+        "Haul finishes without dragging the player")
+    game.restart()
+    key_event(KEY_SPACE, true)
+    for i in 4:
+        await physics_frame
+    key_event(KEY_SPACE, false)
+    Mouse.move(game, Vector2(0, -1200))
+    mouse_button(MOUSE_BUTTON_RIGHT, true)
+    for i in 3:
+        await physics_frame
+    check(game.get_snapshot().air_anchor, "Airborne cast into the sky summons a rune")
+    mouse_button(MOUSE_BUTTON_RIGHT, false)
+    for i in 15:
+        await physics_frame
+    key_event(KEY_C, true)
+    for i in 8:
+        await physics_frame
+    check(game.get_snapshot().boosting and game.get_snapshot().censer_heat > 0, "C boosts during the recoil leap")
+    if "capture" in OS.get_cmdline_user_args():
+        await RenderingServer.frame_post_draw
+        check(root.get_texture().get_image().save_png("res://cpp/.cache/shrine-boost.png") == OK, "Censer capture saves")
+    for i in 80:
+        await physics_frame
+    check(game.get_snapshot().censer_cooling > 0 and game.get_node("HUD/Censer").text.contains("COOLING"),
+        "Overheating locks the boost and displays its cooldown")
+    key_event(KEY_C, false)
+    game.restart()
     game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
     if windowed:
         check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Losing focus releases the mouse")

@@ -5,6 +5,7 @@ namespace meltdown
     void Simulation::create_dungeon()
     {
         dungeon.create_floor(floor_half_size());
+        set_trial_floor(true, false);
         if (in_boss_room())
         {
             // Short baffles flank the open approach and intercept the Warden's volley.
@@ -42,6 +43,121 @@ namespace meltdown
                     {VoxelKind::Pillar, object.hp, object.id});
             }
         }
+    }
+
+    void Simulation::set_trial_floor(bool present, bool warning)
+    {
+        for (int x = 2; x < 5; ++x)
+        {
+            for (int z = -9; z < -6; ++z)
+            {
+                dungeon.set({x, -1, z}, present ? DungeonCell{VoxelKind::Floor, 44, -1, warning} : DungeonCell{});
+            }
+        }
+    }
+
+    bool Simulation::can_deposit(CellPosition cell) const
+    {
+        const Vec center{cell.x + 0.5f, cell.z + 0.5f};
+        if (dungeon.get(cell).solid() || dungeon.get({cell.x, -1, cell.z}).kind != VoxelKind::Floor ||
+            std::abs(center.x) > floor_half_size() - 1 || std::abs(center.z) > floor_half_size() - 1 ||
+            (center - player).length() < 1.18f)
+        {
+            return false;
+        }
+        return std::none_of(enemies.begin(), enemies.end(), [&](const Enemy &enemy)
+        {
+            return enemy.hp > 0 && (enemy.position - center).length() < enemy.radius + 0.71f;
+        });
+    }
+
+    void Simulation::start_haul(CellPosition source)
+    {
+        const auto stone = dungeon.get(source);
+        const Vec front = player + aim * 2.0f;
+        const CellPosition dest = DungeonGrid::world_cell(front.x, 0, front.z);
+        if (hauling || stone.kind != VoxelKind::Stone || stone.warning || !can_deposit(dest))
+        {
+            return;
+        }
+        const std::array<float, 3> a{source.x + 0.5f, source.y + 0.5f, source.z + 0.5f};
+        const std::array<float, 3> b{dest.x + 0.5f, 0.5f, dest.z + 0.5f};
+        const std::array<float, 3> above{b[0], a[1], b[2]};
+        dungeon.set(source, {});
+        if (dungeon.sweep(a, above, {0.48f, 0.48f, 0.48f}, 0, true).fraction <= 1 ||
+            dungeon.sweep(above, b, {0.48f, 0.48f, 0.48f}, 0, true).fraction <= 1)
+        {
+            dungeon.set(source, stone);
+            return;
+        }
+        hauled_stone = stone;
+        haul_from = source;
+        haul_to = dest;
+        haul_distance = std::hypot(b[0] - a[0], b[2] - a[2]) + std::abs(a[1] - b[1]);
+        haul_progress = 0;
+        hauling = true;
+        warn_unsupported();
+    }
+
+    void Simulation::advance_relics(float delta)
+    {
+        const bool over_trial = player.x >= 2 && player.x < 5 && player.z >= -9 && player.z < -6;
+        if (!trial_open && trial_timer == 0 && over_trial && player_height < 0.12f)
+        {
+            set_trial_floor(true, true);
+            trial_timer = 0.55f;
+        }
+        if (trial_timer > 0 || trial_open)
+        {
+            trial_timer = std::max(0.0f, trial_timer - delta);
+            if (trial_timer == 0 && !trial_open)
+            {
+                set_trial_floor(false, false);
+                trial_open = true;
+                trial_timer = 3;
+                warn_unsupported();
+            }
+            else if (trial_timer == 0 && (!over_trial || player_height > 0))
+            {
+                set_trial_floor(true, false);
+                trial_open = false;
+            }
+        }
+        if (hauling)
+        {
+            haul_progress = std::min(1.0f, haul_progress + delta * 9.0f / haul_distance);
+            if (haul_progress >= 1)
+            {
+                hauling = false;
+                if (can_deposit(haul_to))
+                {
+                    dungeon.set(haul_to, hauled_stone);
+                }
+                else
+                {
+                    burst({haul_to.x + 0.5f, haul_to.z + 0.5f}, 5);
+                }
+            }
+        }
+    }
+
+    void Simulation::start_air_anchor()
+    {
+        const Vec front = player_height < 0 ? player : player + aim * 4;
+        const auto cell = DungeonGrid::world_cell(front.x, std::max(1.5f, player_height + 2.6f), front.z);
+        const std::array<float, 3> center{cell.x + 0.5f, cell.y + 0.5f, cell.z + 0.5f};
+        if (anchor_spent || dungeon.get(cell).solid() || std::abs(front.x) > floor_half_size() - 1 ||
+            std::abs(front.z) > floor_half_size() - 1 || dungeon.sweep({player.x, player_height + muzzle_height, player.z},
+                center, {0.45f, 0.45f, 0.45f}).fraction <= 1)
+        {
+            return;
+        }
+        dungeon.set(cell, {VoxelKind::Rune});
+        wire_anchor = center;
+        wire_cell = cell;
+        air_anchor = pulling = anchor_spent = true;
+        recoil_direction = aim;
+        jump_speed = 0;
     }
 
     void Simulation::damage_voxel(CellPosition p, float damage, const std::shared_ptr<AttackRecord> &record)

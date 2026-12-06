@@ -44,6 +44,21 @@ func run() -> void:
         "Player approaches, fights through the close-range pattern and clears the room")
     game.restart()
     check(game.get_snapshot().enemies[0].hp == 260 and hud.visible, "Standalone retry restores the Warden")
+    Mouse.aim_reticle(game, Vector3(5.5, 1, 4.5))
+    Input.action_press("md_grapple")
+    await process_frame
+    await process_frame
+    Input.action_release("md_grapple")
+    check(game.get_snapshot().grappling, "Boss arena baffle accepts the wire")
+    Input.action_press("md_fire")
+    for frame in 1500:
+        state = game.get_snapshot()
+        if state.finished:
+            break
+        Mouse.aim_reticle(game, state.enemies[0].position + Vector3.UP)
+        await process_frame
+    Input.action_release("md_fire")
+    check(state.won, "Player can fire during the pull and defeat the Warden with the base gun")
     game.set_training(true)
     check(not game.get_node("Kiln").visible and not hud.visible and game.get_snapshot().environment.size() == 4,
         "Training restores dungeon scenery and removes boss HUD")

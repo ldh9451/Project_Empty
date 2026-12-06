@@ -190,9 +190,9 @@ void MeltdownArena::setup_input()
     InputMap *map = InputMap::get_singleton();
     const char *names[] = {"md_left", "md_right", "md_forward", "md_back", "md_dodge", "md_restart",
         "md_vent", "md_overdrive", "md_training", "md_pause", "md_upgrade_1", "md_upgrade_2", "md_upgrade_3", "md_mute",
-        "md_pickup", "md_use_gear", "md_jump"};
+        "md_pickup", "md_use_gear", "md_jump", "md_light", "md_heavy", "md_haul", "md_boost"};
     const Key keys[] = {KEY_A, KEY_D, KEY_W, KEY_S, KEY_SHIFT, KEY_R, KEY_Q, KEY_E, KEY_F1, KEY_ESCAPE, KEY_1, KEY_2, KEY_3, KEY_M,
-        KEY_F, KEY_G, KEY_SPACE};
+        KEY_F, KEY_G, KEY_SPACE, KEY_Z, KEY_X, KEY_CTRL, KEY_C};
     for (size_t i = 0; i < std::size(keys); ++i)
     {
         if (map->has_action(names[i]))
@@ -205,7 +205,7 @@ void MeltdownArena::setup_input()
     }
     for (int i = 0; i < 2; ++i)
     {
-        const char *name = i == 0 ? "md_light" : "md_heavy";
+        const char *name = i == 0 ? "md_fire" : "md_grapple";
         if (map->has_action(name))
             continue;
         map->add_action(name);
@@ -292,6 +292,24 @@ void MeltdownArena::_ready()
     }
     heat_core = box(player, Vector3(0, 1.3, 0), Vector3(0.22, 0.8, 0.22), white);
     heat_core->set_name("OverdriveCore");
+    wire = memnew(MeshInstance3D);
+    add_child(wire);
+    wire->set_name("GrappleWire");
+    wire->set_visible(false);
+    auto *link = Object::cast_to<MeshInstance3D>(get_node_or_null("ChainLink"));
+    if (link)
+    {
+        for (auto &piece : chain_links)
+        {
+            piece = memnew(MeshInstance3D);
+            piece->set_mesh(link->get_mesh());
+            add_child(piece);
+            piece->hide();
+        }
+    }
+    hauled_block = Object::cast_to<MeshInstance3D>(get_node_or_null("HauledStone"));
+    censer_status = Object::cast_to<Label>(get_node_or_null("HUD/Censer"));
+    spirit_bolt = Object::cast_to<MeshInstance3D>(get_node_or_null("SpiritBolt"));
     attack_mesh = memnew(MeshInstance3D);
     add_child(attack_mesh);
     attack_mesh->set_material_override(slash_material);
@@ -352,9 +370,34 @@ void MeltdownArena::capture_mouse(bool capture)
 
 void MeltdownArena::update_camera()
 {
-    Transform3D view = camera_home.rotated(Vector3(0, 1, 0), orbit_yaw);
-    view.origin += world(simulation.player);
+    const Vector3 shoulder(0, 1.25f, 0);
+    Transform3D view = camera_home;
+    view.origin -= shoulder;
+    view = view.rotated(camera_home.basis.get_column(0).normalized(), orbit_pitch);
+    view.origin += shoulder;
+    view = view.rotated(Vector3(0, 1, 0), orbit_yaw);
+    view.origin += world(simulation.player, std::max(0.0f, simulation.player_height - 1.0f));
     camera->set_transform(view);
+}
+
+std::array<float, 3> MeltdownArena::reticle_target(bool include_enemies, bool *empty) const
+{
+    const Vector2 pixel = aim_marker ? aim_marker->get_global_rect().get_center() :
+        get_viewport()->get_visible_rect().get_center();
+    const Vector3 origin = camera->project_ray_origin(pixel);
+    const Vector3 end = to_local(origin + camera->project_ray_normal(pixel) * 40.0f);
+    const Vector3 eye = to_local(origin);
+    const Vector3 direction = (end - eye).normalized();
+    const Vector3 muzzle = world(simulation.player, simulation.player_height + meltdown::muzzle_height);
+    // The shoulder camera can be behind cover. Only select targets ahead of the player.
+    const Vector3 start = eye + direction * std::max(0.0f, (muzzle - eye).dot(direction));
+    const float fraction = simulation.sight_fraction({start.x, start.y, start.z}, {end.x, end.y, end.z}, include_enemies);
+    if (empty)
+    {
+        *empty = fraction >= 1;
+    }
+    const Vector3 target = start.lerp(end, fraction);
+    return {target.x, target.y, target.z};
 }
 
 void MeltdownArena::_input(const Ref<InputEvent> &event)
@@ -373,6 +416,8 @@ void MeltdownArena::_input(const Ref<InputEvent> &event)
     {
         constexpr double radians_per_pixel = 0.0025;
         orbit_yaw = std::remainder(orbit_yaw - motion->get_screen_relative().x * radians_per_pixel, Math::TAU);
+        orbit_pitch = std::clamp(orbit_pitch - motion->get_screen_relative().y * 0.002f,
+            Math::deg_to_rad(-24.0f), Math::deg_to_rad(20.0f));
         update_camera();
     }
 }
@@ -454,6 +499,7 @@ void MeltdownArena::refresh_room()
     clear_dungeon_visuals();
     clear_environment_visuals();
     orbit_yaw = 0;
+    orbit_pitch = 0;
     if (kiln)
     {
         kiln->set_visible(simulation.in_boss_room());
@@ -511,6 +557,19 @@ void MeltdownArena::_physics_process(double delta)
     command.move = {motion.x, motion.z};
     const Vector3 forward = -back.normalized();
     command.aim = {forward.x, forward.z};
+    command.fire = input->is_action_pressed("md_fire");
+    command.grapple = input->is_action_just_pressed("md_grapple");
+    command.chain_held = input->is_action_pressed("md_grapple");
+    command.haul = input->is_action_pressed("md_haul");
+    command.boost = input->is_action_pressed("md_boost");
+    if (command.fire)
+    {
+        command.fire_target = reticle_target(true);
+    }
+    if (command.grapple)
+    {
+        command.wire_target = reticle_target(false, &command.empty_sight);
+    }
     command.light = input->is_action_pressed("md_light");
     command.heavy = input->is_action_pressed("md_heavy");
     command.dodge = input->is_action_just_pressed("md_dodge");
@@ -804,15 +863,72 @@ void MeltdownArena::present_player()
     update_camera();
     if (aim_marker)
     {
-        Vector3 forward = -camera->get_basis().get_column(2);
-        forward.y = 0;
-        const Vector3 aim_point = world(simulation.player) + forward.normalized() * 3;
-        aim_marker->set_position(camera->unproject_position(aim_point) - aim_marker->get_size() * 0.5f);
+        std::array<float, 3> anchor;
+        const auto hit = simulation.trace_wire(reticle_target(false), anchor);
+        aim_marker->set_modulate(hit.fraction <= 1 ? Color(0.35f, 1, 0.92f) : Color(1, 1, 1));
         aim_marker->set_visible(mouse_captured);
     }
     const auto facing = simulation.attack.pending ? simulation.attack.direction :
         simulation.slash.life > 0 ? simulation.slash.direction : simulation.aim;
     player->set_rotation(Vector3(0, std::atan2(-facing.x, -facing.z), 0));
+    Vector3 end;
+    if (hauled_block)
+    {
+        hauled_block->set_visible(simulation.hauling);
+    }
+    if (simulation.hauling)
+    {
+        const auto &a = simulation.haul_from;
+        const auto &b = simulation.haul_to;
+        const Vector3 origin(a.x + 0.5f, a.y + 0.5f, a.z + 0.5f);
+        const Vector3 above(b.x + 0.5f, a.y + 0.5f, b.z + 0.5f);
+        const float travel = simulation.haul_distance * simulation.haul_progress;
+        end = origin.move_toward(above, travel);
+        end.y -= std::max(0.0f, travel - origin.distance_to(above));
+        if (hauled_block)
+        {
+            hauled_block->set_position(end);
+        }
+    }
+    else
+    {
+        const auto &anchor = simulation.wire_anchor;
+        end = Vector3(anchor[0], anchor[1], anchor[2]);
+    }
+    int link_count = 0;
+    const bool taut = simulation.pulling || simulation.hauling;
+    wire->set_visible(taut);
+    if (taut)
+    {
+        const Vector3 start = world(simulation.player, simulation.player_height + meltdown::muzzle_height);
+        const Vector3 toward = start.direction_to(end);
+        const float length = std::max(0.001f, start.distance_to(end));
+        wire->set_position((start + end) * 0.5f);
+        if (toward.length_squared() > 0)
+        {
+            wire->look_at(end, std::abs(toward.y) > 0.99f ? Vector3(1, 0, 0) : Vector3(0, 1, 0));
+        }
+        wire->set_scale(Vector3(1, 1, length));
+        link_count = std::clamp(int(std::ceil(length / 0.24f)), 1, int(chain_links.size()));
+        for (int i = 0; i < link_count && chain_links[i]; ++i)
+        {
+            const float t = (i + 0.5f) / link_count;
+            const float sag = std::min(0.23f, length * 0.025f) * 4 * t * (1 - t);
+            chain_links[i]->set_position(start.lerp(end, t) - Vector3(0, sag, 0));
+            chain_links[i]->set_basis(wire->get_basis().orthonormalized() * Basis(Vector3(0, 0, 1), i % 2 ? 1.25f : 0.18f));
+            chain_links[i]->set_scale(Vector3(0.67f, 1, length / link_count / 0.24f));
+            chain_links[i]->show();
+        }
+    }
+    for (int i = link_count; i < int(chain_links.size()) && chain_links[i]; ++i)
+    {
+        chain_links[i]->hide();
+    }
+    if (censer_flame)
+    {
+        const float intensity = simulation.boosting ? 2.7f : simulation.censer_cooling > 0 ? 0.18f : 0.8f;
+        censer_flame->set_scale(Vector3(1, intensity * (1 + 0.12f * std::sin(simulation.elapsed * 23)), 1));
+    }
     if (weapon_pivot)
     {
         weapon_pivot->set_rotation(Vector3(0, simulation.attack.pending ? -0.9f :
@@ -907,6 +1023,7 @@ void MeltdownArena::create_player_skin()
         player_body = box(player_skin, Vector3(0, 1.45f, 0), Vector3(0.24f, 0.12f, 0.24f), player_material);
     }
     weapon_pivot = Object::cast_to<Node3D>(player_skin->get_node_or_null("WeaponPivot"));
+    censer_flame = Object::cast_to<MeshInstance3D>(player_skin->get_node_or_null("Censer/Flame"));
     weapon = Object::cast_to<Node3D>(player_skin->get_node_or_null("WeaponPivot/Weapon"));
     if (weapon)
     {
@@ -1062,11 +1179,29 @@ void MeltdownArena::present_projectiles()
     for (const auto &projectile : simulation.projectiles)
     {
         if (!projectile_meshes.count(projectile.id))
-            projectile_meshes[projectile.id] = box(this, {}, Vector3(projectile.radius * 2, 0.22, projectile.radius * 2),
-                projectile.record ? white : pink);
+        {
+            const Vector3 size = projectile.gun_round ? Vector3(0.14f, 0.14f, 0.48f) :
+                Vector3(projectile.radius * 2, 0.22f, projectile.radius * 2);
+            projectile_meshes[projectile.id] = box(this, {}, size, projectile.gun_round ? cyan : projectile.record ? white : pink);
+            if (!projectile.record && spirit_bolt)
+            {
+                auto *orb = projectile_meshes[projectile.id];
+                orb->set_mesh(spirit_bolt->get_mesh());
+                orb->set_material_override(Ref<Material>());
+                orb->set_scale(Vector3(1, 1, 1) * (2 * projectile.radius));
+                orb->set_instance_shader_parameter("frost", float(projectile.id % 2));
+            }
+        }
         auto *mesh = projectile_meshes[projectile.id];
-        mesh->set_position(world(projectile.position, 0.6f));
-        mesh->set_rotation(Vector3(0, simulation.elapsed * 5, 0));
+        mesh->set_position(world(projectile.position, projectile.height));
+        if ((projectile.gun_round || !projectile.record) && projectile.velocity.length() > 0.001f)
+        {
+            mesh->look_at(mesh->get_global_position() + world(projectile.velocity, projectile.vertical_speed));
+        }
+        else
+        {
+            mesh->set_rotation(Vector3(0, simulation.elapsed * 5, 0));
+        }
     }
 }
 
@@ -1098,6 +1233,12 @@ void MeltdownArena::present_fragments()
 
 void MeltdownArena::present_hud()
 {
+    if (censer_status)
+    {
+        String fuel = simulation.censer_cooling > 0 ? "COOLING " + String::num(simulation.censer_cooling, 1) + "s" :
+            String::num(simulation.censer_heat, 0) + "%";
+        censer_status->set_text("CENSER  " + fuel + "    C  AIR BOOST\nCTRL + RMB  HAUL STONE    AIR RMB  RUNE LEAP");
+    }
     if (boss_status)
     {
         const bool active = simulation.in_boss_room() && !simulation.enemies.empty() && !simulation.finished;
@@ -1105,7 +1246,7 @@ void MeltdownArena::present_hud()
         if (active)
         {
             const auto &warden = simulation.enemies.front();
-            String caption = "KILN WARDEN    " + String::num(warden.hp, 0) + " / " + String::num(warden.max_hp, 0);
+            String caption = "DOKKAEBI / KILN WARDEN    " + String::num(warden.hp, 0) + " / " + String::num(warden.max_hp, 0);
             if (warden.warning && warden.slam)
             {
                 caption += "\nGROUND SLAM   /   JUMP";
@@ -1137,7 +1278,7 @@ void MeltdownArena::present_hud()
         "\nHP " + String::num(simulation.hp, 0) + "     HEAT " + String::num(heat.value, 0) + "  /  " + state + timer +
         "\nWAVE " + String::num_int64(simulation.wave) + "/5   KILLS " + String::num_int64(simulation.kills) + "   BREAKS " + String::num_int64(simulation.broken_bullets) +
         "   DODGE " + String::num(simulation.dash_cooldown, 1) + "   TIME " + String::num(simulation.elapsed, 0) + "s");
-    message->set_text(String("WASD  MOVE   MOUSE  TURN / AIM   LMB  SLASH   RMB  HEAVY   SHIFT  DASH   SPACE  JUMP\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON") +
+    message->set_text(String("WASD  MOVE   LMB  FIRE   RMB  GRAPPLE   Z / X  MELEE   SHIFT  DASH   SPACE  JUMP\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON") +
         (start_at_boss && simulation.in_boss_room() ? "   1-9 / 0  SELECT PATTERN" : ""));
     if (skills)
     {
@@ -1201,6 +1342,12 @@ Dictionary MeltdownArena::get_snapshot() const
 {
     Dictionary result;
     result["player"] = world(simulation.player, simulation.player_height);
+    result["grappling"] = simulation.pulling;
+    result["air_anchor"] = simulation.air_anchor;
+    result["hauling"] = simulation.hauling;
+    result["boosting"] = simulation.boosting;
+    result["censer_heat"] = simulation.censer_heat;
+    result["censer_cooling"] = simulation.censer_cooling;
     result["hp"] = simulation.hp;
     result["hits"] = simulation.hits;
     result["dash_left"] = simulation.dash_left;

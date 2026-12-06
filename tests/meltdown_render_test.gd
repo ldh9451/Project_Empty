@@ -31,12 +31,21 @@ func run() -> void:
     var plain := await screenshot()
     material.set_shader_parameter("width_pixels", 1.0)
     var ink := await screenshot()
+    material.set_shader_parameter("pixel_height", 800.0)
+    var fine := await screenshot()
+    material.set_shader_parameter("pixel_height", 400.0)
     var changed := 0
     var hud_changed := 0
+    var grid_changed := 0
+    var grid_hud_changed := 0
     for y in ink.get_height():
         for x in ink.get_width():
             var a := plain.get_pixel(x, y)
             var b := ink.get_pixel(x, y)
+            if b != fine.get_pixel(x, y):
+                grid_changed += 1
+                if Rect2i(30, 124, 196, 7).has_point(Vector2i(x, y)):
+                    grid_hud_changed += 1
             var difference := maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b)))
             if difference > 0.02:
                 changed += 1
@@ -45,9 +54,11 @@ func run() -> void:
     check(changed > 500 and changed < ink.get_width() * ink.get_height() / 10,
         "Outline affects a limited set of silhouette pixels")
     check(hud_changed == 0, "Outline leaves the HUD region unchanged")
+    check(grid_changed > 500 and grid_hud_changed == 0, "Pixel grid changes the scene and preserves the health bar")
     check(state == game.get_snapshot(), "Presentation toggle preserves simulation state")
     check(ink.save_png("res://cpp/.cache/meltdown-v026-camera.png") == OK, "Camera capture saves")
     print("OUTLINE_PIXELS: changed=%d hud_changed=%d" % [changed, hud_changed])
+    print("GRID_PIXELS: changed=%d hud_changed=%d" % [grid_changed, grid_hud_changed])
     paused = false
     game.queue_free()
     await process_frame
