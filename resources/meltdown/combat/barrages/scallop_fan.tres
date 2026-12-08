@@ -1,15 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-resource_name = "SCALLOP FAN"
-pattern_type = "rotating_stamp"
-speed_mps = 4.5
-damage = 5
-recovery_seconds = 1.45
-radial_copies = 1
-volleys = 3
-windup_seconds = 0.95
-interval_seconds = 0.32
-rotation_per_volley = 0
-turn_degrees_per_second = 0
-stamp = PackedVector3Array(-62, 0.80874, 0, -57, 0.68412, 0, -52, 0.67086, 0, -47, 0.77844, 0, -42, 0.93, 0, -37, 1.01727, 0, -32, 0.97789, 0, -27, 0.84, 0, -22, 0.70211, 0, -17, 0.66273, 0, -12, 0.75, 0, -7, 0.90156, 0, -2, 1.00914, 0, 3, 0.99588, 0, 8, 0.87126, 0, 13, 0.7243, 0, 18, 0.66, 0, 23, 0.7243, 0, 28, 0.87126, 0, 33, 0.99588, 0, 38, 1.00914, 0, 43, 0.90156, 0, 48, 0.75, 0, 53, 0.66273, 0, 58, 0.70211, 0)
+script = ExtResource("catalog")
+catalog_id = "scallop_fan"

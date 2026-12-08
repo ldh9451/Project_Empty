@@ -1,24 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" load_steps=4 format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
 
-[sub_resource type="MeltdownBarrageStep" id="Step1"]
-delay_seconds = 0.95
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-34, 34)
-
-[sub_resource type="MeltdownBarrageStep" id="Step2"]
-delay_seconds = 0.4
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-20, 20)
-
-[sub_resource type="MeltdownBarrageStep" id="Step3"]
-delay_seconds = 0.4
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-7, 7)
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-pattern_type = "sequence"
-resource_name = "CLOSING JAWS"
-speed_mps = 5.8
-damage = 8
-recovery_seconds = 1.5
-steps = Array[MeltdownBarrageStep]([SubResource("Step1"), SubResource("Step2"), SubResource("Step3")])
+script = ExtResource("catalog")
+catalog_id = "closing_jaws"

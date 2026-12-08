@@ -1,14 +1,7 @@
 [gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
 
-[sub_resource type="MeltdownBarrageStep" id="Step1"]
-delay_seconds = 1
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-45, -33, -21, 21, 33, 45)
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-pattern_type = "sequence"
-resource_name = "SPLIT GATE"
-speed_mps = 5
-damage = 8
-recovery_seconds = 1.4
-steps = Array[MeltdownBarrageStep]([SubResource("Step1")])
+script = ExtResource("catalog")
+catalog_id = "split_gate"

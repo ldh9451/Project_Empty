@@ -1,6 +1,6 @@
 # MELTDOWN — 전투 설계
 
-- 버전: v0.10.1 / 2026-12-09
+- 버전: v0.12.0 / 2026-12-09
 - 상태: 초기 구현 및 튜닝 기준. 세부 수치는 확정 밸런스가 아니다.
 - 상위 기획: [GAME_DESIGN.md](GAME_DESIGN.md)
 
@@ -124,8 +124,8 @@ stateDiagram-v2
 | 적 | HP(예시) | 행동·예고 | 공격 |
 |---|---:|---|---|
 | Spark Hound | 20 | 접근 → 약 0.25초 예고 → 근접 타격 → 회복 | 피해 8, 근접 1회 |
-| Blast Node | 35 | 느린 이동/정지 → 방사 돌기 점등 약 0.5초 | 8방향 탄환, 피해 8, 약 2.5초 간격 |
-| Forge Gunner | 30 | 적정 거리 유지, 조준 방향 표시 약 0.45초 | 3~5발 부채꼴, 피해 8, 약 2초 간격 |
+| Blast Node | 35 | 느린 이동/정지 → 방사 돌기 점등 약 0.5초 | 16발 × 4회, 총 64발, 피해 8 |
+| Forge Gunner | 30 | 적정 거리 유지, 조준 방향 표시 약 0.45초 | 9발 부채꼴 × 4회, 총 36발, 피해 8 |
 | Molten Brute | 100~140 | 느린 추적 → 직선 돌진 범위 예고 약 0.7초 → 돌진 → 회복 | 피해 20, 장갑 손상 단계 표현 |
 | Kiln Warden (보스) | 260 | 고정형. 다음 발사 단계의 탄도 또는 반경 3.4m 강타 원과 남은 예고 시간을 표시 | 탄막 22종 순환과 근접 지면 강타(22) |
 
@@ -139,37 +139,43 @@ stateDiagram-v2
 
 ### 노심 파수기의 탄막 22종
 
+원거리 적은 예고가 켜지는 순간 플레이어의 높이를 기억한다. 박스 위에 서 있으면 그 높이로 쏘며, 몸이 가려지면 탄이 지형에 먼저 닿는다. 화살개비는 한 묶음을 조준선 기준 0°, 8°, 17°의 세 층으로 나눈다. 예고선이 머리 위를 지나면 그 아래에 머무를 수 있고, 몸 높이를 통과하면 옆으로 이동하거나 엄폐한다. 예고 후 자리를 바꾸면 탄은 처음 겨눈 궤도를 따른다.
+
+보스 22종과 일반 원거리 적 2종은 초기 리소스 대비 탄속 2배, 발사 횟수 4배를 사용한다. 한 회에 나가는 탄의 수를 추가로 늘렸다. 아래 표의 기본 발사 묶음을 네 배 길이로 전개한다. 단발 연사도 회차별로 조준선과 높은 각도를 오간다.
+
+[탄막 JSON](resources/meltdown/combat/barrages/barrage_catalog.json)에서 탄속·밀도·발사 간격과 크기를 조절한다. 회전 고리문은 전체 지름 0.46m, 조준 3연발은 7갈래 중 가운데만 지름 0.64m다. 나머지 조준 3연발 탄은 0.32m다. 큰 탄은 전조선이 넓고 더 먼 거리에서도 스치면 맞는다. 피해량은 패턴의 damage가 정한다.
+
 보스 HUD는 현재 탄막 순번·전체 수·이름을 표시한다. 보스 단독 씬에서는 키보드 상단 1~9로 해당 순번, 0으로 10번을 즉시 예고부터 재생한다. `[`는 이전, `]`는 다음 패턴을 고르며 양 끝에서 순환한다. 이전 적 탄은 지워지며 선택한 패턴이 끝나면 다음 순번으로 이어진다.
 
-| 번호 | 패턴 리소스 | 탄이 나가는 방식 | 회피·접근 방법 |
-|---|---|---|---|
-| 1 | [조준 부채꼴](resources/meltdown/combat/barrages/aimed_fan.tres) | 예고 시작 때 방향을 잡고 같은 순간에 여러 각도로 발사 | 바닥의 탄도 사이로 한 걸음 옮겨 반격 |
-| 2 | [좌우 교대 사격](resources/meltdown/combat/barrages/alternating_ports.tres) | 좌·우 발사구에서 3발씩 시간차 발사 | 먼저 피한 쪽에서 다음 발사선을 확인 |
-| 3 | [틈 있는 방사탄](resources/meltdown/combat/barrages/broken_ring.tres) | 한 바퀴를 등각도로 나누고 일부 방향은 비움 | 빈 부채꼴을 통과해 근접하거나, 멀면 가까운 벽 뒤에서 대기 |
-| 4 | [회전 연사](resources/meltdown/combat/barrages/sweeping_arc.tres) | −42°부터 +42°까지 한 발씩 쓸어가는 7단계 사격 | 이미 지나간 쪽으로 접근 |
-| 5 | [조준 3연발](resources/meltdown/combat/barrages/triple_tap.tres) | 처음 조준한 한 줄을 따라 시간차 3발 | 첫 탄을 옆으로 피하고 뒤따르는 탄이 지나갈 때까지 기다림 |
-| 6 | [교차 방사](resources/meltdown/combat/barrages/crossburst.tres) | 십자 4발 뒤 45° 돌린 대각선 4발 | 첫 빈틈에서 두 번째 방향 확인 |
-| 7 | [좁혀오는 집게](resources/meltdown/combat/barrages/closing_jaws.tres) | 좌우 두 줄이 ±34°, ±20°, ±7°로 좁아짐 | 바깥쪽으로 빠질 타이밍 선택 |
-| 8 | [이중 나선](resources/meltdown/combat/barrages/twin_spiral.tres) | 마주 보는 두 방향으로 8회, 회차당 22.5° 회전 | 두 갈래 탄 사이를 따라 보스 둘레 이동 |
-| 9 | [중앙 통로](resources/meltdown/combat/barrages/split_gate.tres) | 좌우에 각각 3발을 모아 정면을 비움 | 중앙의 틈으로 접근 |
-| 10 | [엇갈린 부채꼴](resources/meltdown/combat/barrages/woven_fan.tres) | 바깥 4줄과 그 사이 3줄을 4→3→4로 교대 | 직전 회차가 지나간 자리로 이동 |
+| 번호 | 동시 발사(발) | 패턴 리소스 | 탄이 나가는 방식 | 회피·접근 방법 |
+|---|---|---|---|---|
+| 1 | 15 | [조준 부채꼴](resources/meltdown/combat/barrages/aimed_fan.tres) | 예고 시작 때 방향을 잡고 같은 순간에 여러 각도로 발사 | 낮은 탄도 사이로 한 걸음 옮겨 반격 |
+| 2 | 9 | [좌우 교대 사격](resources/meltdown/combat/barrages/alternating_ports.tres) | 좌·우 발사구에서 9발씩 시간차 발사 | 먼저 피한 쪽에서 다음 발사선을 확인 |
+| 3 | 28 | [틈 있는 방사탄](resources/meltdown/combat/barrages/broken_ring.tres) | 한 바퀴를 등각도로 나누고 일부 방향은 비움 | 빈 부채꼴을 통과해 근접하거나, 멀면 가까운 벽 뒤에서 대기 |
+| 4 | 5 | [회전 연사](resources/meltdown/combat/barrages/sweeping_arc.tres) | 다섯 갈래의 중심이 −42°부터 +42°까지 쓸어가는 7단계 사격 | 이미 지나간 쪽으로 접근 |
+| 5 | 7 | [조준 3연발](resources/meltdown/combat/barrages/triple_tap.tres) | 정면 ±18°의 7갈래를 세 번씩 네 묶음 발사 | 첫 탄을 옆으로 피하고 뒤따르는 탄이 지나갈 때까지 기다림 |
+| 6 | 20 | [교차 방사](resources/meltdown/combat/barrages/crossburst.tres) | 십자 방향마다 5발을 펼친 뒤 45° 회전 | 첫 빈틈에서 두 번째 방향 확인 |
+| 7 | 6 | [좁혀오는 집게](resources/meltdown/combat/barrages/closing_jaws.tres) | 좌우 세 줄씩 중심이 ±34°, ±20°, ±7°로 좁아짐 | 바깥쪽으로 빠질 타이밍 선택 |
+| 8 | 10 | [이중 나선](resources/meltdown/combat/barrages/twin_spiral.tres) | 마주 보는 두 방향으로 8회, 회차당 22.5° 회전 | 두 갈래 탄 사이를 따라 보스 둘레 이동 |
+| 9 | 14 | [중앙 통로](resources/meltdown/combat/barrages/split_gate.tres) | 좌우에 각각 7발을 모아 정면을 비움 | 중앙의 틈으로 접근 |
+| 10 | 12→9→12 | [엇갈린 부채꼴](resources/meltdown/combat/barrages/woven_fan.tres) | 바깥 12발과 그 사이 9발을 12→9→12로 교대 | 직전 회차가 지나간 자리로 이동 |
 
-| 번호 | 패턴 | 리소스 | 발사 형태 |
-|---|---|---|---|
-| 11 | 화살개비 | [arrow_wheel.tres](resources/meltdown/combat/barrages/arrow_wheel.tres) | 화살촉 모양 다섯 발을 네 방향으로 세 차례 회전 |
-| 12 | 불꽃 문양 | [ember_sigil.tres](resources/meltdown/combat/barrages/ember_sigil.tres) | 서로 다른 속도와 각도를 준 11발이 불꽃 윤곽으로 벌어짐 |
-| 13 | 회전 고리문 | [orbit_gates.tres](resources/meltdown/combat/barrages/orbit_gates.tres) | 세 겹의 원에서 열린 방향이 차례로 이동 |
-| 14 | 꽃잎 소용돌이 | [petal_vortex.tres](resources/meltdown/combat/barrages/petal_vortex.tres) | 다섯 꽃잎 모양이 휘어 나가며 다음 겹이 반대 방향으로 돌아감 |
-| 15 | 물결 부채 | [scallop_fan.tres](resources/meltdown/combat/barrages/scallop_fan.tres) | 부채 안의 탄속이 주기적으로 달라져 물결 모양 앞선이 형성됨 |
-| 16 | 이중 리본 | [braided_ribbons.tres](resources/meltdown/combat/barrages/braided_ribbons.tres) | 양쪽 발사구에서 나온 두 줄이 반대 방향으로 휘며 교차 |
-| 17 | 분절 회전환 | [clockwork_arcs.tres](resources/meltdown/combat/barrages/clockwork_arcs.tres) | 끊어진 호 네 개가 19°씩 어긋나는 고리를 형성 |
-| 18 | 굽은 바퀴살 | [bent_spokes.tres](resources/meltdown/combat/barrages/bent_spokes.tres) | 여섯 갈래에서 탄이 휘어 나가며 바퀴살을 그림 |
-| 19 | 교차 사선 | [crossfire_lanes.tres](resources/meltdown/combat/barrages/crossfire_lanes.tres) | 좌우 발사구가 서로 마주 보는 세 줄을 다섯 차례 발사 |
-| 20 | 셔터 커튼 | [shutter_fan.tres](resources/meltdown/combat/barrages/shutter_fan.tres) | 부채에 남긴 여러 통로가 회차마다 6°씩 이동 |
-| 21 | 위성 나선 | [satellite_helix.tres](resources/meltdown/combat/barrages/satellite_helix.tres) | 빠른 두 탄과 느린 위성탄이 네 방향에서 서로 다른 반경에 나선을 만듦 |
-| 22 | 불씨 꽃다발 | [cinder_bouquets.tres](resources/meltdown/combat/barrages/cinder_bouquets.tres) | 마름모형 불씨 묶음 세 개가 서로 다른 각도와 속도로 퍼짐 |
+| 번호 | 동시 발사(발) | 패턴 | 리소스 | 발사 형태 |
+|---|---|---|---|---|
+| 11 | 40 | 화살개비 | [arrow_wheel.tres](resources/meltdown/combat/barrages/arrow_wheel.tres) | 네 방향에 화살촉 10발씩, 16°씩 회전하며 12회 발사 |
+| 12 | 33 | 불꽃 문양 | [ember_sigil.tres](resources/meltdown/combat/barrages/ember_sigil.tres) | 서로 다른 속도와 각도를 준 33발이 불꽃 윤곽으로 벌어짐 |
+| 13 | 37 | 회전 고리문 | [orbit_gates.tres](resources/meltdown/combat/barrages/orbit_gates.tres) | 시간차로 퍼지는 고리에서 열린 방향이 차례로 이동 |
+| 14 | 40 | 꽃잎 소용돌이 | [petal_vortex.tres](resources/meltdown/combat/barrages/petal_vortex.tres) | 다섯 꽃잎 모양이 휘어 나가며 다음 겹이 반대 방향으로 돌아감 |
+| 15 | 37 | 물결 부채 | [scallop_fan.tres](resources/meltdown/combat/barrages/scallop_fan.tres) | 부채 안의 탄속이 주기적으로 달라져 물결 모양 앞선이 형성됨 |
+| 16 | 12 | 이중 리본 | [braided_ribbons.tres](resources/meltdown/combat/barrages/braided_ribbons.tres) | 양쪽 발사구에서 나온 두 줄이 반대 방향으로 휘며 교차 |
+| 17 | 32 | 분절 회전환 | [clockwork_arcs.tres](resources/meltdown/combat/barrages/clockwork_arcs.tres) | 끊어진 호 네 개가 19°씩 어긋나는 고리를 형성 |
+| 18 | 24 | 굽은 바퀴살 | [bent_spokes.tres](resources/meltdown/combat/barrages/bent_spokes.tres) | 여섯 갈래에서 탄이 휘어 나가며 바퀴살을 그림 |
+| 19 | 18 | 교차 사선 | [crossfire_lanes.tres](resources/meltdown/combat/barrages/crossfire_lanes.tres) | 좌우 발사구가 각각 아홉 갈래를 20회 교차 발사 |
+| 20 | 30 | 셔터 커튼 | [shutter_fan.tres](resources/meltdown/combat/barrages/shutter_fan.tres) | 부채에 남긴 여러 통로가 회차마다 6°씩 이동 |
+| 21 | 24 | 위성 나선 | [satellite_helix.tres](resources/meltdown/combat/barrages/satellite_helix.tres) | 빠른 두 탄과 느린 위성탄이 네 방향에서 서로 다른 반경에 나선을 만듦 |
+| 22 | 24 | 불씨 꽃다발 | [cinder_bouquets.tres](resources/meltdown/combat/barrages/cinder_bouquets.tres) | 마름모형 불씨 묶음 세 개가 서로 다른 각도와 속도로 퍼짐 |
 
-신규 12종의 기본 피해는 한 발당 5다. 두 도감은 노심실에서 각 패턴의 마지막 발사 약 0.37초 뒤를 위에서 본 그림이다. 청록색 점이 보스 위치다.
+신규 12종의 기본 피해는 한 발당 5다. 두 도감은 높이 조준 도입 전의 수평 배치를 기록했다. 노심실에서 각 패턴의 마지막 발사 약 0.37초 뒤를 위에서 본 그림이다. 청록색 점이 보스 위치다.
 
 | 번호 | 그림에서 읽을 수 있는 정보 |
 |---|---|
@@ -267,6 +273,14 @@ v0.2.2에서 작은 복셀 외형을 철회해 v0.2.0의 1m 상자 외형으로 
 
 ## 10. 변경 이력
 
+- v0.12.0 / 2026-12-09: 타입·패턴·탄 번호별 지름과 피격 범위의 관계를 반영했다.
+
+- v0.11.2 / 2026-12-09: 보스 22종의 동시 발사 수와 원거리 일반 적 2종의 탄 수를 갱신했다.
+
+- v0.11.1 / 2026-12-09: 기준 탄속 2배, 총탄 4배와 전 패턴의 높이 변화를 기록했다.
+
+- v0.11.0 / 2026-12-09: 보스와 원거리 일반 적의 높이 조준, 엄폐와 상하 탄도 회피 기준을 갱신했다.
+
 - v0.10.1 / 2026-12-09: 기본·신규 도감을 순번별로 연결하고 발사 순서와 소멸 위치의 표기를 설명했다.
 
 - v0.10.0 / 2026-12-09: 기존 10종에 참고 그림의 모티프를 변형한 12종을 더하고 전조와 조작을 정리했다.
@@ -302,12 +316,12 @@ v0.2.2에서 작은 복셀 외형을 철회해 v0.2.0의 1m 상자 외형으로 
 - 피격 후 0.45초 보호를 추가했다. 회피 0.20초 무적과 별개다. 탄환은 보호/대시 중 접촉해도 소멸한다. 피격 보호는 집중 탄막에 의한 같은 순간의 다중 피해를 완화하기 위한 초기 가정이다.
 - 매 물리 틱: 상태 타이머 갱신 → E/Q 입력 → 회피·플레이어 이동 → 기둥 환경 타이머/발동 → 복셀 붕괴 전조/낙하 전환 → 근접 판정/셀 피해·지지 확인/기존 탄막 파괴 → 적 AI·근접/돌진/발사 → 검기·남은 탄막 이동 및 피해 → 낙하 블록 이동·접촉·착지 → 웨이브/HUD. 근접/투사체로 새로 생긴 전조는 다음 틱부터 시간을 소비한다. 기둥 활성화로 생긴 벽 전조는 이어지는 던전 갱신부터 소비한다. 벽 개방 틱의 플레이어 이동은 개방 직전 상태를 사용하며 다음 틱부터 통과한다. 같은 틱에 새로 발사되는 탄환은 그 틱의 강공격 판정 이후 생성되므로 지워지지 않는다.
 - 플레이어는 X/Z **±23m** 경계 안에 머문다(바닥 ±24m). 이동·대시는 0.15m 이하 분할과 원형 적 몸체/사각 벽 충돌을 사용한다. 빠른 탄환은 플레이어의 이전/현재 위치에 대한 상대 선분 검사, 벽은 확장 사각형의 선분 진입 시각을 비교해 가장 먼저 닿는 대상을 처리한다. 돌진은 분할 이동과 선분/원 거리 검사로 처리한다. 탄환은 바닥 ±24m를 벗어나면 제거한다. 현재 명시된 평면 벽 전용이며 임의 Godot 물리 노드와 자동 연동하지 않는다.
-- Spark Hound: HP 20, 이동 2.1m/s, 사거리 1.6m/110°, 예고 0.25초, 회복 0.9초, 피해 8. Blast Node: HP 35, 정지, 예고 0.5초, 방사 8발, 탄속 4.5m/s, 회복 2초, 피해 8.
-- Forge Gunner: HP 30, 거리 4~6m 유지, 이동 1.4m/s, 방향 고정 예고 0.45초, 5발/약 41° 부채꼴, 탄속 6m/s, 회복 1.55초, 피해 8. 바닥 부채꼴은 조준 방향 예고이며 탄환은 그 너머로 계속 이동한다.
+- Spark Hound: HP 20, 이동 2.1m/s, 사거리 1.6m/110°, 예고 0.25초, 회복 0.9초, 피해 8. Blast Node: HP 35, 정지, 예고 0.5초, 방사 16발 × 4회, 탄속 9m/s, 회복 2초, 피해 8.
+- Forge Gunner: HP 30, 거리 4~6m 유지, 이동 1.4m/s, 방향 고정 예고 0.45초, 9발/약 41° 부채꼴 × 4회, 탄속 12m/s, 회복 1.55초, 피해 8. 공중 전조선에 발사 방향과 높이가 표시된다.
 - Molten Brute: HP 120, 이동 1.2m/s, 예고 0.7초 후 방향 고정 10m/s·0.6초 돌진, 피해 20을 돌진당 최대 1회. 회복 1.4초. 8개 장갑 파츠가 HP 비율에 따라 숨겨지며 별도 장갑 내구도는 없다. 돌진 전조는 몸체/플레이어 반경을 포함한 캡슐 영역이다.
 - 적 탄환 수명 5초, 투사체 총 상한 256, 파편 상한 128/수명 0.45초. 공격 파괴만으로 열은 증가하지 않는다.
 - 1~4웨이브 적 수(추적/방사/사격/중장갑): `6/0/0/0`, `6/2/0/0`, `4/2/2/0`, `5/2/2/1`. 스폰은 플레이어 주변 반경 8.5m의 재현 가능한 후보를 택하고 경계 밖은 보정한다. 최소 5m 거리, 벽/전조 회피를 만족하지 않으면 각도를 바꿔 최대 64개 후보를 검사한다. 현재 기둥 4개 배치용이며 밀집 맵을 추가할 때 스폰 실패 처리도 확장한다. 최소 1초 준비 시간을 둔다.
-- 5웨이브 노심실에서는 플레이어 (0, 6), 보스 (0, −2)에서 시작하며 이동 경계는 X/Z ±11m다. 첫 패턴인 5발 부채꼴은 0.95초 전조 시점에 방향을 고정하고 15° 간격으로 5발을 6m/s로 쏜다. 탄은 엄폐물에 먼저 닿으면 벽을 손상시키고 소멸한다. 반경 3.4m 이내에서는 강타를 선택한다. 0.85초 후 발 높이 0.45m 미만이면 피해 22를 주고 1.65초간 쉰다. 강타 직후에는 목록의 다음 탄막을 사용한다.
+- 5웨이브 노심실에서는 플레이어 (0, 6), 보스 (0, −2)에서 시작하며 이동 경계는 X/Z ±11m다. 첫 패턴인 15발 부채꼴은 0.95초 전조 시점에 방향을 고정하고 5° 간격으로 15발씩 4회, 12m/s로 쏜다. 탄은 엄폐물에 먼저 닿으면 벽을 손상시키고 소멸한다. 반경 3.4m 이내에서는 강타를 선택한다. 0.85초 후 발 높이 0.45m 미만이면 피해 22를 주고 1.65초간 쉰다. 강타 직후에는 목록의 다음 탄막을 사용한다.
 - 강화 선택 동안 전투·열 타이머를 멈추고 투사체/공격/회피를 정리한다. 선택 시 HP +20(최대 100), 다음 웨이브를 시작한다. 열 수치·진행 중 오버드라이브/냉각은 선택 화면 동안 보존한다.
 - 강화: 반경 +15%씩 최대 3회(합산), 냉각 -0.5초씩 최대 4회(최소 2초), 오버드라이브 +1초씩 최대 3회(최대 8초). 최대치인 선택지는 선택을 소비하지 않는다. 다른 후보는 미구현이다.
 - 검증: 순수 C++ 경계/충돌/상태 테스트, Godot 입력·표적 테스트, 3회 자동 전투/사망/재시작, D3D12 전투 캡처를 수행했다. 실제 수치·미검증 항목은 ROADMAP에 기록한다.

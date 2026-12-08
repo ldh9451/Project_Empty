@@ -49,6 +49,9 @@ namespace godot
         GDCLASS(MeltdownBarragePattern, Resource)
 
         String pattern_type = "sequence";
+        float diameter_m = 0.32f;
+        PackedFloat32Array shot_diameters_m;
+        PackedFloat32Array pitch_offsets_degrees;
         PackedVector3Array stamp;
         int radial_copies = 1;
         int volleys = 1;
@@ -128,6 +131,30 @@ namespace godot
         float get_turn_degrees_per_second() const
         {
             return turn_degrees_per_second;
+        }
+        void set_pitch_offsets_degrees(const PackedFloat32Array &value)
+        {
+            pitch_offsets_degrees = value;
+        }
+        PackedFloat32Array get_pitch_offsets_degrees() const
+        {
+            return pitch_offsets_degrees;
+        }
+        void set_diameter_m(float value)
+        {
+            diameter_m = value;
+        }
+        float get_diameter_m() const
+        {
+            return diameter_m;
+        }
+        void set_shot_diameters_m(const PackedFloat32Array &value)
+        {
+            shot_diameters_m = value;
+        }
+        PackedFloat32Array get_shot_diameters_m() const
+        {
+            return shot_diameters_m;
         }
         void set_speed_mps(float value)
         {

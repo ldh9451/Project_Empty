@@ -143,12 +143,14 @@ namespace godot
         bool start_at_boss = false;
         Ref<MeltdownBarragePattern> blast_node_pattern;
         Ref<MeltdownBarragePattern> forge_gunner_pattern;
+        float boss_barrage_duration_multiplier = 1;
         TypedArray<MeltdownBarragePattern> boss_patterns;
         Node3D *boundary = nullptr;
         Node3D *kiln = nullptr;
         Label *boss_status = nullptr;
         void refresh_room();
         bool paused = false;
+    bool resume_on_focus_in = false;
         bool muted = false;
         AudioStreamPlayer *swing_audio = nullptr;
         AudioStreamPlayer *hit_audio = nullptr;
@@ -212,6 +214,17 @@ namespace godot
         Ref<MeltdownBarragePattern> get_forge_gunner_pattern() const
         {
             return forge_gunner_pattern;
+        }
+        void set_boss_barrage_duration_multiplier(float value)
+        {
+            if (std::isfinite(value))
+            {
+                boss_barrage_duration_multiplier = std::clamp(value, 0.5f, 4.0f);
+            }
+        }
+        float get_boss_barrage_duration_multiplier() const
+        {
+            return boss_barrage_duration_multiplier;
         }
         void set_boss_patterns(const TypedArray<MeltdownBarragePattern> &value)
         {

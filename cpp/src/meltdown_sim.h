@@ -67,6 +67,8 @@ namespace meltdown
         float speed_scale = 1;
         float offset = 0;
         float turn_degrees_per_second = 0;
+        float pitch_degrees = 0;
+        float radius = 0.16f;
     };
 
     struct BarrageStep
@@ -88,6 +90,21 @@ namespace meltdown
         float damage = 10;
         float recovery = 1.25f;
         std::vector<BarrageStep> steps = {BarrageStep()};
+        float bolt_lifetime = 5;
+
+        void stretch_attack(float factor)
+        {
+            speed /= factor;
+            bolt_lifetime *= factor;
+            for (auto &step : steps)
+            {
+                step.delay *= factor;
+                for (auto &shot : step.shots)
+                {
+                    shot.turn_degrees_per_second /= factor;
+                }
+            }
+        }
     };
 
     inline Vec bolt_direction(Vec aim, float degrees)
@@ -203,6 +220,15 @@ namespace meltdown
         Vec previous_position;
         Vec waypoint;
         bool has_waypoint = false;
+        float barrage_muzzle_height = muzzle_height;
+        float barrage_pitch = 0;
+
+        void lock_barrage_height(float feet, float distance)
+        {
+            const float lift = std::clamp(feet, 0.0f, kind == warden_kind ? 1.4f : 0.4f);
+            barrage_muzzle_height = muzzle_height + lift;
+            barrage_pitch = std::atan2(feet - lift, std::max(distance, 0.1f));
+        }
     };
 
     struct AttackRecord
@@ -251,6 +277,16 @@ namespace meltdown
         bool gun_round = false;
         float turn_degrees_per_second = 0;
     };
+
+    inline Projectile barrage_bolt(const Enemy &enemy, const Barrage &pattern, const BarrageStep &step, const BarrageShot &shot)
+    {
+        const float pitch = std::clamp(enemy.barrage_pitch + shot.pitch_degrees * pi / 180.0f, -1.55f, 1.55f);
+        const float speed = pattern.speed * shot.speed_scale;
+        const auto origin = step.origin(enemy.position, enemy.direction) + Vec{-enemy.direction.z, enemy.direction.x} * shot.offset;
+        const auto velocity = bolt_direction(enemy.direction, shot.angle) * (speed * std::cos(pitch));
+        return {0, origin, velocity, pattern.bolt_lifetime, shot.radius, pattern.damage, nullptr,
+            enemy.barrage_muzzle_height, speed * std::sin(pitch), false, shot.turn_degrees_per_second};
+    }
 
     struct Fragment
     {
@@ -453,6 +489,7 @@ namespace meltdown
         void reset(bool practice = true, bool start_at_boss = false, std::vector<Barrage> patterns = {});
         void set_test_geometry(std::vector<StaticBox> boxes);
         void tick(float delta, const Input &input);
+        float barrage_obstacle_fraction(Vec start, Vec end, float height, float end_height, float radius) const;
         bool wall_between(Vec start, Vec end, float padding = 0, int ignore_id = 0) const;
     };
 }

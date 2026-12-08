@@ -1,15 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-resource_name = "CINDER BOUQUETS"
-pattern_type = "rotating_stamp"
-speed_mps = 4.5
-damage = 5
-recovery_seconds = 1.45
-radial_copies = 1
-volleys = 3
-windup_seconds = 0.95
-interval_seconds = 0.35
-rotation_per_volley = 8
-turn_degrees_per_second = 0
-stamp = PackedVector3Array(-41, 0.784, 0, -36, 0.88, 0, -31, 0.784, 0, -36, 0.704, 0, -17, 1.078, 0, -12, 1.21, 0, -7, 1.078, 0, -12, 0.968, 0, 19, 0.9016, 0, 24, 1.012, 0, 29, 0.9016, 0, 24, 0.8096, 0)
+script = ExtResource("catalog")
+catalog_id = "cinder_bouquets"

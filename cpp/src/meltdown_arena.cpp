@@ -93,6 +93,10 @@ void MeltdownArena::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_forge_gunner_pattern"), &MeltdownArena::get_forge_gunner_pattern);
     ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "forge_gunner_pattern", PROPERTY_HINT_RESOURCE_TYPE, "MeltdownBarragePattern"),
         "set_forge_gunner_pattern", "get_forge_gunner_pattern");
+    ClassDB::bind_method(D_METHOD("set_boss_barrage_duration_multiplier", "value"), &MeltdownArena::set_boss_barrage_duration_multiplier);
+    ClassDB::bind_method(D_METHOD("get_boss_barrage_duration_multiplier"), &MeltdownArena::get_boss_barrage_duration_multiplier);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "boss_barrage_duration_multiplier", PROPERTY_HINT_RANGE, "0.5,4,0.1"),
+        "set_boss_barrage_duration_multiplier", "get_boss_barrage_duration_multiplier");
     ClassDB::bind_method(D_METHOD("set_boss_patterns", "patterns"), &MeltdownArena::set_boss_patterns);
     ClassDB::bind_method(D_METHOD("get_boss_patterns"), &MeltdownArena::get_boss_patterns);
     ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "boss_patterns", PROPERTY_HINT_ARRAY_TYPE, "MeltdownBarragePattern"),
@@ -364,19 +368,31 @@ void MeltdownArena::_ready()
 
 void MeltdownArena::_notification(int what)
 {
-    if (what == NOTIFICATION_APPLICATION_FOCUS_OUT && player)
+    if (!player)
+        return;
+    if (what == NOTIFICATION_APPLICATION_FOCUS_OUT)
     {
+        if (!paused)
+            resume_on_focus_in = true;
         paused = true;
         capture_mouse(false);
+    }
+    else if (what == NOTIFICATION_APPLICATION_FOCUS_IN && resume_on_focus_in)
+    {
+        resume_on_focus_in = false;
+        paused = false;
+        capture_mouse(!simulation.finished && !simulation.choosing_upgrade);
     }
 }
 
 void MeltdownArena::capture_mouse(bool capture)
 {
-    if (capture != mouse_captured)
+    mouse_captured = capture;
+    Input *input = Input::get_singleton();
+    const auto mode = capture ? Input::MOUSE_MODE_CAPTURED : Input::MOUSE_MODE_VISIBLE;
+    if (input->get_mouse_mode() != mode)
     {
-        mouse_captured = capture;
-        Input::get_singleton()->set_mouse_mode(capture ? Input::MOUSE_MODE_CAPTURED : Input::MOUSE_MODE_VISIBLE);
+        input->set_mouse_mode(mode);
     }
 }
 
@@ -487,6 +503,14 @@ void MeltdownArena::restart()
     {
         practice = true;
     }
+    if (patterns.empty())
+    {
+        patterns.emplace_back();
+    }
+    for (auto &pattern : patterns)
+    {
+        pattern.stretch_attack(boss_barrage_duration_multiplier);
+    }
     simulation.reset(practice, start_at_boss, std::move(patterns));
     auto load_enemy_pattern = [](const Ref<MeltdownBarragePattern> &resource, meltdown::Barrage &target)
     {
@@ -517,6 +541,7 @@ void MeltdownArena::restart()
     }
     refresh_room();
     paused = false;
+    resume_on_focus_in = false;
     steam_left = 0;
     heat_spent_left = 0;
     trail_clock = 0;
@@ -599,7 +624,10 @@ void MeltdownArena::_physics_process(double delta)
     if (input->is_action_just_pressed("md_training"))
         set_training(!practice);
     if (input->is_action_just_pressed("md_pause"))
+    {
+        resume_on_focus_in = false;
         paused = !paused;
+    }
     if (input->is_action_just_pressed("md_mute"))
         set_muted(!muted);
     if (input->is_action_just_pressed("md_restart") && (simulation.finished || practice))
@@ -795,14 +823,15 @@ void MeltdownArena::draw_barrage_volley(MeshInstance3D *target, const meltdown::
     const float edge = simulation.floor_half_size();
     for (const auto &shot : step.shots)
     {
-        const meltdown::Vec offset = meltdown::Vec{-enemy.direction.z, enemy.direction.x} * shot.offset;
-        auto point = start + offset;
-        auto velocity = meltdown::bolt_direction(enemy.direction, shot.angle) * (pattern.speed * shot.speed_scale);
+        const auto bolt = meltdown::barrage_bolt(enemy, pattern, step, shot);
+        auto point = bolt.position;
+        auto velocity = bolt.velocity;
+        float height = bolt.height;
         // Keep arc chords within six degrees. Straight tells need just one sweep.
-        const int segments = std::max(1, static_cast<int>(std::ceil(std::abs(shot.turn_degrees_per_second) * 5 / 6)));
+        const int segments = std::max(1, static_cast<int>(std::ceil(std::abs(shot.turn_degrees_per_second) * pattern.bolt_lifetime / 6)));
         for (int i = 0; i < segments; ++i)
         {
-            const auto movement = meltdown::advance_bolt(velocity, shot.turn_degrees_per_second, 5.0f / segments);
+            const auto movement = meltdown::advance_bolt(velocity, shot.turn_degrees_per_second, pattern.bolt_lifetime / segments);
             const auto dir = movement.normalized();
             float range = movement.length();
             if (std::abs(dir.x) > 0.001f)
@@ -814,20 +843,21 @@ void MeltdownArena::draw_barrage_volley(MeshInstance3D *target, const meltdown::
                 range = std::min(range, (std::copysign(edge, dir.z) - point.z) / dir.z);
             }
             const auto end = point + dir * range;
-            const auto hit = simulation.dungeon.sweep({point.x, 0.65f, point.z}, {end.x, 0.65f, end.z},
-                {0.16f, 0.16f, 0.16f});
-            const Vector3 from = world(point - start);
-            const Vector3 tip = from + world(dir) * (range * std::min(1.0f, hit.fraction));
-            const Vector3 side(-dir.z * 0.16f, 0, dir.x * 0.16f);
+            const float rise = bolt.vertical_speed * (pattern.bolt_lifetime / segments) * (range / movement.length());
+            const float hit = simulation.barrage_obstacle_fraction(point, end, height, height + rise, bolt.radius);
+            const Vector3 from = world(point - start, height - bolt.height);
+            const Vector3 tip = from + world(dir * range, rise) * std::min(1.0f, hit);
+            const Vector3 side(-dir.z * bolt.radius, 0, dir.x * bolt.radius);
             for (const auto &vertex : {from - side, from + side, tip + side, from - side, tip + side, tip - side})
             {
                 vertices.push_back(vertex);
             }
-            if (hit.fraction <= 1 || range < movement.length())
+            if (hit <= 1 || range < movement.length())
             {
                 break;
             }
             point = end;
+            height += rise;
         }
     }
     Array arrays;
@@ -837,7 +867,7 @@ void MeltdownArena::draw_barrage_volley(MeshInstance3D *target, const meltdown::
     mesh.instantiate();
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
     target->set_mesh(mesh);
-    target->set_position(world(start, 0.06f));
+    target->set_position(world(start, enemy.barrage_muzzle_height));
 }
 
 void MeltdownArena::draw_charge(MeshInstance3D *target, const meltdown::Enemy &enemy)
@@ -1288,7 +1318,7 @@ void MeltdownArena::present_projectiles()
         if (!projectile_meshes.count(projectile.id))
         {
             const Vector3 size = projectile.gun_round ? Vector3(0.14f, 0.14f, 0.48f) :
-                Vector3(projectile.radius * 2, 0.22f, projectile.radius * 2);
+                Vector3(projectile.radius * 2, projectile.record ? 0.22f : projectile.radius * 2, projectile.radius * 2);
             projectile_meshes[projectile.id] = box(this, {}, size, projectile.gun_round ? cyan : projectile.record ? white : pink);
             if (!projectile.record && spirit_bolt)
             {
@@ -1476,14 +1506,17 @@ Dictionary MeltdownArena::get_snapshot() const
     {
         Dictionary bolts;
         Dictionary positions;
+        Dictionary radii;
         for (const auto &shot : simulation.projectiles)
         {
             if (!shot.record)
             {
-                bolts[shot.id] = world(shot.velocity);
-                positions[shot.id] = world(shot.position);
+                bolts[shot.id] = world(shot.velocity, shot.vertical_speed);
+                positions[shot.id] = world(shot.position, shot.height);
+                radii[shot.id] = shot.radius;
             }
         }
+        result["boss_bolt_radii"] = radii;
         result["boss_bolts"] = bolts;
         result["boss_bolt_positions"] = positions;
     }

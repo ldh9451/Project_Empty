@@ -1,15 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-resource_name = "PETAL VORTEX"
-pattern_type = "rotating_stamp"
-speed_mps = 4.5
-damage = 5
-recovery_seconds = 1.45
-radial_copies = 5
-volleys = 3
-windup_seconds = 0.95
-interval_seconds = 0.28
-rotation_per_volley = -13
-turn_degrees_per_second = 15
-stamp = PackedVector3Array(0, 0.72, 0, 8, 0.9, 0, 6, 1.1, 0, -4, 1.16, 0, -11, 0.99, 0)
+script = ExtResource("catalog")
+catalog_id = "petal_vortex"

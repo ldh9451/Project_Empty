@@ -76,6 +76,71 @@ void boss_tests()
         "Campaign restart restores the original map and enemies");
 }
 
+void barrage_height_tests()
+{
+    using namespace meltdown;
+    Barrage aimed;
+    aimed.steps = {{0.15f, 0, {{0}}}};
+    for (int scenario = 0; scenario < 3; ++scenario)
+    {
+        Simulation game;
+        game.reset(false, true, {aimed});
+        // The +X baffle is three cells long and two cells tall.
+        game.player = scenario == 1 ? Vec{7.0f, 5.8f} : Vec{5.5f, 4.5f};
+        game.player_height = scenario == 1 ? 0.0f : 2.0f;
+        game.preview_barrage(0);
+        if (scenario == 2)
+        {
+            game.player = {-4, 6};
+            game.player_height = 0;
+        }
+        bool fired = false;
+        for (int i = 0; i < 145; ++i)
+        {
+            game.tick(1.0f / 60, {});
+            if (!game.projectiles.empty() && !fired)
+            {
+                const Projectile &shot = game.projectiles.front();
+                check(scenario == 1 ? shot.vertical_speed == 0 : shot.vertical_speed > 0,
+                    "Barrage locks elevation when the warning begins");
+                fired = true;
+            }
+        }
+        check(fired, "Baffle fixture fired its aimed round");
+        check(scenario == 0 ? game.hp < 100 : game.hp == 100,
+            "An exposed player on a 2m baffle is hit; solid cover and leaving after the tell prevent damage");
+    }
+
+    for (float radius : {0.16f, 0.32f})
+    {
+        Simulation game;
+        game.reset(true);
+        game.enemies.clear();
+        Enemy source;
+        source.position = game.player + Vec{0.58f, -1.0f};
+        source.direction = {0, 1};
+        BarrageShot lane;
+        lane.radius = radius;
+        game.projectiles.push_back(barrage_bolt(source, aimed, aimed.steps.front(), lane));
+        for (int i = 0; i < 12; ++i)
+        {
+            game.tick(1.0f / 60, {});
+        }
+        check(radius > 0.2f ? game.hp < 100 : game.hp == 100,
+            "The larger barrage shot hits on a grazing path that the smaller shot clears");
+    }
+
+    for (float height : {0.4f, 1.05f, 2.1f})
+    {
+        Simulation game;
+        game.reset(true);
+        game.enemies.clear();
+        game.projectiles.push_back({55000, game.player, {}, 1, 0.16f, 8, nullptr, height});
+        game.tick(1.0f / 60, {});
+        check(height > 2 ? game.hp == 100 : game.hp < 100, "High rounds clear the head; low and chest rounds hit");
+    }
+}
+
 void regular_barrage_tests()
 {
     using namespace meltdown;
@@ -667,6 +732,7 @@ void shrine_chain_tests()
 
 int main()
 {
+    barrage_height_tests();
     regular_barrage_tests();
     cathedral_collision_tests();
     shrine_chain_tests();

@@ -1,15 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-resource_name = "BLAST NODE RING"
-pattern_type = "rotating_stamp"
-speed_mps = 4.5
-damage = 8
-recovery_seconds = 2
-radial_copies = 8
-volleys = 1
-windup_seconds = 0.5
-interval_seconds = 0.28
-rotation_per_volley = 0
-turn_degrees_per_second = 0
-stamp = PackedVector3Array(0, 1, 0)
+script = ExtResource("catalog")
+catalog_id = "blast_node_ring"

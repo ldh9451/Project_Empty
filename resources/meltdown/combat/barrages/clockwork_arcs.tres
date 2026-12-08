@@ -1,15 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-resource_name = "CLOCKWORK ARCS"
-pattern_type = "rotating_stamp"
-speed_mps = 4.5
-damage = 5
-recovery_seconds = 1.45
-radial_copies = 4
-volleys = 4
-windup_seconds = 0.95
-interval_seconds = 0.32
-rotation_per_volley = 19
-turn_degrees_per_second = 0
-stamp = PackedVector3Array(-13, 1, 0, -6, 1, 0, 1, 1, 0, 8, 1, 0)
+script = ExtResource("catalog")
+catalog_id = "clockwork_arcs"

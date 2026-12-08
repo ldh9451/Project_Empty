@@ -49,6 +49,10 @@ func run() -> void:
     var windowed := DisplayServer.get_name() != "headless"
     if windowed:
         check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Combat captures the mouse")
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+        await physics_frame
+        await physics_frame
+        check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Combat repairs lost mouse capture")
     Mouse.move(game, Vector2(TAU / 0.0025, 0))
     check(camera.transform.is_equal_approx(initial_view), "A full orbit returns to the same shoulder framing")
     Mouse.move(game, Vector2(640, 0))
@@ -194,6 +198,20 @@ func run() -> void:
     await physics_frame
     await physics_frame
     check(game.get_snapshot().paused and game.get_snapshot().elapsed == before_pause.elapsed, "Focus loss pauses simulation")
+    game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+    check(not game.get_snapshot().paused, "Returning focus resumes an automatically paused fight")
+    if windowed:
+        check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Returning focus immediately captures the mouse")
+    key_event(KEY_ESCAPE, true)
+    for i in 3:
+        await physics_frame
+    key_event(KEY_ESCAPE, false)
+    await physics_frame
+    game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+    check(game.get_snapshot().paused, "A manual pause survives switching windows")
+    if windowed:
+        check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "A manual pause keeps the cursor free")
     key_event(KEY_ESCAPE, true)
     for i in 3:
         await physics_frame

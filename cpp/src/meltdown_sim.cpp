@@ -28,11 +28,12 @@ namespace meltdown
             return t >= 0 && t <= 1 ? t : 2;
         }
 
-        float enemy_entry(Vec start, Vec end, float height, float end_height, float radius, const Enemy &enemy)
+        float body_entry(Vec start, Vec end, float height, float end_height, float radius,
+            Vec center, float body_radius, float body_height)
         {
             float begin = 0, finish = 1;
             const float bottom = -radius;
-            const float top = (enemy.kind == warden_kind ? 2.6f : 1.3f) + radius;
+            const float top = body_height + radius;
             const float dy = end_height - height;
             if (std::abs(dy) > 0.00001f)
             {
@@ -51,23 +52,14 @@ namespace meltdown
             }
             const Vec motion = end - start;
             const float t = circle_entry(start + motion * begin, start + motion * finish,
-                enemy.position, radius + enemy.radius);
+                center, radius + body_radius);
             return t <= 1 ? begin + t * (finish - begin) : 2;
         }
 
-        float bullet_contact(Vec start, Vec end, float feet_start, float feet_end, float radius)
+        float enemy_entry(Vec start, Vec end, float height, float end_height, float radius, const Enemy &enemy)
         {
-            const float top = 0.6f + radius;
-            if (feet_start > top && feet_end > top)
-            {
-                return 2;
-            }
-            // Clip the relative horizontal sweep to the time when the bullet overlaps the body vertically.
-            const float begin = feet_start > top ? (feet_start - top) / (feet_start - feet_end) : 0;
-            const float finish = feet_end > top ? (top - feet_start) / (feet_end - feet_start) : 1;
-            const Vec motion = end - start;
-            const float t = circle_entry(start + motion * begin, start + motion * finish, {}, radius + 0.35f);
-            return t <= 1 ? begin + t * (finish - begin) : 2;
+            return body_entry(start, end, height, end_height, radius, enemy.position, enemy.radius,
+                enemy.kind == warden_kind ? 2.6f : 1.3f);
         }
 
         bool block_contact(Vec start, Vec end, float y_start, float y_end,
@@ -116,16 +108,18 @@ namespace meltdown
         }
 
         // Earliest segment entry into an axis-aligned wall; 2 means no intersection.
-        float wall_entry(Vec start, Vec end, const EnvironmentObject &wall, float padding)
+        float wall_entry(Vec start, Vec end, const EnvironmentObject &wall, float padding,
+            float height = muzzle_height, float end_height = muzzle_height)
         {
             float enter = 0;
             float leave = 1;
             const Vec a = start - wall.position;
             const Vec d = end - start;
-            const float origin[] = {a.x, a.z};
-            const float direction[] = {d.x, d.z};
-            const float extent[] = {wall.half_size.x + padding, wall.half_size.z + padding};
-            for (int axis = 0; axis < 2; ++axis)
+            const float half_height = wall.kind == EnvironmentKind::Pillar ? pillar_block_count * pillar_layer_spacing * 0.5f : 0.7f;
+            const float origin[] = {a.x, a.z, height - half_height};
+            const float direction[] = {d.x, d.z, end_height - height};
+            const float extent[] = {wall.half_size.x + padding, wall.half_size.z + padding, half_height + padding};
+            for (int axis = 0; axis < 3; ++axis)
             {
                 if (std::abs(direction[axis]) < 0.000001f)
                 {
@@ -144,6 +138,20 @@ namespace meltdown
             }
             return enter;
         }
+    }
+
+    float Simulation::barrage_obstacle_fraction(Vec start, Vec end, float height, float end_height, float radius) const
+    {
+        float nearest = dungeon.sweep({start.x, height, start.z}, {end.x, end_height, end.z},
+            {radius, radius, radius}, 0, true).fraction;
+        for (const auto &object : environment)
+        {
+            if (object.blocking() && object.kind != EnvironmentKind::Pillar)
+            {
+                nearest = std::min(nearest, wall_entry(start, end, object, radius, height, end_height));
+            }
+        }
+        return nearest;
     }
 
     bool Simulation::wall_between(Vec start, Vec end, float padding, int ignore_id) const
@@ -1182,6 +1190,7 @@ namespace meltdown
         enemy.slam = false;
         enemy.warning = true;
         enemy.direction = (player - enemy.position).normalized();
+        enemy.lock_barrage_height(player_height, (player - enemy.position).length());
         enemy.barrage_index = index;
         enemy.barrage_step = 0;
         enemy.timer = current_barrage(enemy).steps.front().delay;
@@ -1204,17 +1213,15 @@ namespace meltdown
     {
         const auto &pattern = current_barrage(enemy);
         const auto &step = pattern.steps[enemy.barrage_step];
-        const Vec start = step.origin(enemy.position, enemy.direction);
         for (const auto &shot : step.shots)
         {
             if (projectiles.size() >= 256)
             {
                 break;
             }
-            const Vec origin = start + Vec{-enemy.direction.z, enemy.direction.x} * shot.offset;
-            projectiles.push_back({next_id++, origin, bolt_direction(enemy.direction, shot.angle) * (pattern.speed * shot.speed_scale),
-                5, 0.16f, pattern.damage, nullptr});
-            projectiles.back().turn_degrees_per_second = shot.turn_degrees_per_second;
+            auto projectile = barrage_bolt(enemy, pattern, step, shot);
+            projectile.id = next_id++;
+            projectiles.push_back(projectile);
         }
         if (enemy.barrage_step + 1 < static_cast<int>(pattern.steps.size()))
         {
@@ -1234,7 +1241,7 @@ namespace meltdown
         const Vec toward = player - enemy.position;
         if (!enemy.warning)
         {
-            if (!enemy.slam && toward.length() <= warden_slam_radius)
+            if (!enemy.slam && player_height < 0.45f && toward.length() <= warden_slam_radius)
             {
                 enemy.slam = true;
                 enemy.warning = true;
@@ -1330,6 +1337,7 @@ namespace meltdown
                 enemy.direction = toward.normalized();
                 if (enemy.kind == 2 || enemy.kind == 3)
                 {
+                    enemy.lock_barrage_height(player_height, toward.length());
                     enemy.barrage_step = 0;
                     if (enemy.kind == 2)
                     {
@@ -1394,17 +1402,17 @@ namespace meltdown
             EnvironmentObject *obstacle = nullptr;
             Enemy *first = nullptr;
             const auto voxel_hit = dungeon.sweep({start.x, projectile.height, start.z}, {end.x, end_height, end.z},
-                {projectile.radius, projectile.radius, projectile.radius}, 0, projectile.gun_round);
+                {projectile.radius, projectile.radius, projectile.radius}, 0, projectile.gun_round || !projectile.record);
             bool hit_voxel = false;
             for (auto &object : environment)
             {
-                if (projectile.gun_round && object.kind == EnvironmentKind::Pillar)
+                if ((projectile.gun_round || !projectile.record) && object.kind == EnvironmentKind::Pillar)
                 {
                     continue; // The 3D voxel hit below identifies the pillar and its owner.
                 }
                 float t = 2;
                 if (object.blocking())
-                    t = wall_entry(start, end, object, projectile.radius);
+                    t = wall_entry(start, end, object, projectile.radius, projectile.height, end_height);
                 else if (object.kind == EnvironmentKind::Pipe && object.state < EnvironmentState::Warning && projectile.record)
                     t = circle_entry(start, end, object.position, projectile.radius + 0.4f);
                 if (t < nearest)
@@ -1441,8 +1449,9 @@ namespace meltdown
                     projectile.life = 0;
                 }
             }
-            else if (bullet_contact(start - old_player, end - (old_player + (player - old_player) * travel),
-                previous_height, previous_height + (player_height - previous_height) * travel, projectile.radius) < nearest)
+            else if (body_entry(start - old_player, end - (old_player + (player - old_player) * travel),
+                projectile.height - previous_height, end_height - (previous_height + (player_height - previous_height) * travel),
+                projectile.radius, {}, 0.35f, 1.2f) < nearest)
             {
                 if (guard_time > 0 && !dashing_this_tick && hurt_left <= 0 &&
                     aim.dot(projectile.velocity.normalized()) < -0.5f)

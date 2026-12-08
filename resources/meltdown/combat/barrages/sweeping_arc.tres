@@ -1,44 +1,7 @@
-[gd_resource type="MeltdownBarragePattern" load_steps=8 format=3]
+[gd_resource type="MeltdownBarragePattern" load_steps=2 format=3]
 
-[sub_resource type="MeltdownBarrageStep" id="Step1"]
-delay_seconds = 0.95
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-42)
-
-[sub_resource type="MeltdownBarrageStep" id="Step2"]
-delay_seconds = 0.28
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-28)
-
-[sub_resource type="MeltdownBarrageStep" id="Step3"]
-delay_seconds = 0.28
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(-14)
-
-[sub_resource type="MeltdownBarrageStep" id="Step4"]
-delay_seconds = 0.28
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(0)
-
-[sub_resource type="MeltdownBarrageStep" id="Step5"]
-delay_seconds = 0.28
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(14)
-
-[sub_resource type="MeltdownBarrageStep" id="Step6"]
-delay_seconds = 0.28
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(28)
-
-[sub_resource type="MeltdownBarrageStep" id="Step7"]
-delay_seconds = 0.28
-muzzle_offset_m = 0
-angles_degrees = PackedFloat32Array(42)
+[ext_resource type="Script" path="res://resources/meltdown/combat/barrages/catalog_pattern.gd" id="catalog"]
 
 [resource]
-pattern_type = "sequence"
-resource_name = "SWEEPING ARC"
-speed_mps = 5.4
-damage = 7
-recovery_seconds = 1.5
-steps = Array[MeltdownBarrageStep]([SubResource("Step1"), SubResource("Step2"), SubResource("Step3"), SubResource("Step4"), SubResource("Step5"), SubResource("Step6"), SubResource("Step7")])
+script = ExtResource("catalog")
+catalog_id = "sweeping_arc"

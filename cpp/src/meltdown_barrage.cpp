@@ -23,6 +23,15 @@ void MeltdownBarragePattern::_bind_methods()
     ClassDB::bind_method(D_METHOD("set_pattern_type", "value"), &MeltdownBarragePattern::set_pattern_type);
     ClassDB::bind_method(D_METHOD("get_pattern_type"), &MeltdownBarragePattern::get_pattern_type);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "pattern_type", PROPERTY_HINT_ENUM, "sequence,rotating_stamp,mirrored_stamp"), "set_pattern_type", "get_pattern_type");
+    ClassDB::bind_method(D_METHOD("set_pitch_offsets_degrees", "value"), &MeltdownBarragePattern::set_pitch_offsets_degrees);
+    ClassDB::bind_method(D_METHOD("get_pitch_offsets_degrees"), &MeltdownBarragePattern::get_pitch_offsets_degrees);
+    ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT32_ARRAY, "pitch_offsets_degrees"), "set_pitch_offsets_degrees", "get_pitch_offsets_degrees");
+    ClassDB::bind_method(D_METHOD("set_diameter_m", "value"), &MeltdownBarragePattern::set_diameter_m);
+    ClassDB::bind_method(D_METHOD("get_diameter_m"), &MeltdownBarragePattern::get_diameter_m);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "diameter_m", PROPERTY_HINT_RANGE, "0.08,1.6,0.01"), "set_diameter_m", "get_diameter_m");
+    ClassDB::bind_method(D_METHOD("set_shot_diameters_m", "value"), &MeltdownBarragePattern::set_shot_diameters_m);
+    ClassDB::bind_method(D_METHOD("get_shot_diameters_m"), &MeltdownBarragePattern::get_shot_diameters_m);
+    ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT32_ARRAY, "shot_diameters_m"), "set_shot_diameters_m", "get_shot_diameters_m");
     ClassDB::bind_method(D_METHOD("set_stamp", "value"), &MeltdownBarragePattern::set_stamp);
     ClassDB::bind_method(D_METHOD("get_stamp"), &MeltdownBarragePattern::get_stamp);
     ADD_PROPERTY(PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "stamp"), "set_stamp", "get_stamp");
@@ -74,6 +83,33 @@ bool MeltdownBarragePattern::read_pattern(meltdown::Barrage &pattern) const
     pattern.damage = damage;
     pattern.recovery = recovery_seconds;
     pattern.steps.clear();
+    for (float pitch : pitch_offsets_degrees)
+    {
+        if (!(std::abs(pitch) <= 60))
+        {
+            return false;
+        }
+    }
+    if (!(diameter_m >= 0.08f && diameter_m <= 1.6f) || shot_diameters_m.size() > 64)
+    {
+        return false;
+    }
+    for (float diameter : shot_diameters_m)
+    {
+        if (diameter != 0 && !(diameter >= 0.08f && diameter <= 1.6f))
+        {
+            return false;
+        }
+    }
+    auto radius_for = [&](int index)
+    {
+        const float diameter = index < shot_diameters_m.size() ? shot_diameters_m[index] : 0;
+        return (diameter > 0 ? diameter : diameter_m) * 0.5f;
+    };
+    auto pitch_for = [&](size_t shot, int volley)
+    {
+        return pitch_offsets_degrees.is_empty() ? 0.0f : pitch_offsets_degrees[(shot + volley) % pitch_offsets_degrees.size()];
+    };
     if (pattern_type != "sequence")
     {
         const bool mirrored = pattern_type == "mirrored_stamp";
@@ -105,7 +141,7 @@ bool MeltdownBarragePattern::read_pattern(meltdown::Barrage &pattern) const
                     for (const Vector3 &seed : stamp)
                     {
                         step.shots.push_back({base + sign * (seed.x + volley * rotation_per_volley),
-                            seed.y, sign * seed.z, sign * turn_degrees_per_second});
+                            seed.y, sign * seed.z, sign * turn_degrees_per_second, pitch_for(step.shots.size(), volley), radius_for(static_cast<int>(step.shots.size()))});
                     }
                 }
             }
@@ -139,7 +175,7 @@ bool MeltdownBarragePattern::read_pattern(meltdown::Barrage &pattern) const
             {
                 return false;
             }
-            step.shots.push_back({degrees});
+            step.shots.push_back({degrees, 1, 0, 0, pitch_for(step.shots.size(), i), radius_for(static_cast<int>(step.shots.size()))});
         }
         pattern.steps.push_back(std::move(step));
     }

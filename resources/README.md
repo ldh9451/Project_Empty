@@ -12,7 +12,7 @@
 | 여러 맵에 배치하는 물건 | [objects/](meltdown/objects/) 아래 건축물 `architecture/`, 파괴물 `destructibles/`, 함정 `traps/`, 일반 물체·연습 표적 `props/` |
 | 적과 플레이어가 함께 쓰는 포신·방패 | [equipment/](meltdown/equipment/) |
 | 사슬 고리·향로 불꽃·도깨비불 외형 | [effects/](meltdown/effects/) 아래 `chain/`, `censer/`, `spirit_bolt/` |
-| 보스·일반 적 탄막의 타입, 탄속, 발사 순서와 궤도 | [combat/barrages/](meltdown/combat/barrages/)의 보스 22종·일반 적 2종. [1~10번 도감](../docs/implementation/barrage-atlas-01-10.png) · [11~22번 도감](../docs/implementation/barrage-atlas.png) |
+| 보스·일반 적 탄막의 타입, 탄속, 발사 순서와 궤도 | [탄막 설정 JSON](meltdown/combat/barrages/barrage_catalog.json)에서 보스 22종·일반 적 2종의 밀도와 지름을 편집. [1~10번 도감](../docs/implementation/barrage-atlas-01-10.png) · [11~22번 도감](../docs/implementation/barrage-atlas.png) |
 | 지형·하늘·화면 윤곽 및 공용 재질 | [rendering/](meltdown/rendering/) |
 
 ## 외부 캐릭터 원본 팩
