@@ -41,6 +41,7 @@ muzzle_offset_m = 0
 angles_degrees = PackedFloat32Array(157.5, -22.5)
 
 [resource]
+pattern_type = "sequence"
 resource_name = "TWIN SPIRAL"
 speed_mps = 4.4
 damage = 7

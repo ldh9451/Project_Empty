@@ -1200,6 +1200,31 @@ namespace meltdown
         start_barrage(enemies.front(), index);
     }
 
+    bool Simulation::fire_barrage_step(Enemy &enemy)
+    {
+        const auto &pattern = current_barrage(enemy);
+        const auto &step = pattern.steps[enemy.barrage_step];
+        const Vec start = step.origin(enemy.position, enemy.direction);
+        for (const auto &shot : step.shots)
+        {
+            if (projectiles.size() >= 256)
+            {
+                break;
+            }
+            const Vec origin = start + Vec{-enemy.direction.z, enemy.direction.x} * shot.offset;
+            projectiles.push_back({next_id++, origin, bolt_direction(enemy.direction, shot.angle) * (pattern.speed * shot.speed_scale),
+                5, 0.16f, pattern.damage, nullptr});
+            projectiles.back().turn_degrees_per_second = shot.turn_degrees_per_second;
+        }
+        if (enemy.barrage_step + 1 < static_cast<int>(pattern.steps.size()))
+        {
+            ++enemy.barrage_step;
+            enemy.timer += pattern.steps[enemy.barrage_step].delay;
+            return true;
+        }
+        return false;
+    }
+
     void Simulation::update_warden(Enemy &enemy)
     {
         if (enemy.timer > 0)
@@ -1233,22 +1258,8 @@ namespace meltdown
         }
         else
         {
-            const auto &pattern = current_barrage(enemy);
-            const auto &step = pattern.steps[enemy.barrage_step];
-            const Vec start = step.origin(enemy.position, enemy.direction);
-            for (float degrees : step.angles)
+            if (fire_barrage_step(enemy))
             {
-                if (projectiles.size() >= 256)
-                {
-                    break;
-                }
-                projectiles.push_back({next_id++, start, bolt_direction(enemy.direction, degrees) * pattern.speed,
-                    5, 0.16f, pattern.damage, nullptr});
-            }
-            if (enemy.barrage_step + 1 < static_cast<int>(pattern.steps.size()))
-            {
-                ++enemy.barrage_step;
-                enemy.timer += pattern.steps[enemy.barrage_step].delay;
                 return;
             }
         }
@@ -1303,18 +1314,13 @@ namespace meltdown
                     }
                     else
                     {
-                        const int count = enemy.kind == 2 ? 8 : 5;
-                        for (int i = 0; i < count && projectiles.size() < 256; ++i)
+                        if (fire_barrage_step(enemy))
                         {
-                            const float angle = enemy.kind == 2 ? i * pi / 4 :
-                                std::atan2(enemy.direction.x, enemy.direction.z) + (i - 2) * 0.18f;
-                            const float speed = enemy.kind == 2 ? 4.5f : 6.0f;
-                            projectiles.push_back({next_id++, enemy.position,
-                                {std::sin(angle) * speed, std::cos(angle) * speed}, 5, 0.16f, 8, nullptr});
+                            continue;
                         }
                     }
                     enemy.warning = false;
-                    enemy.timer = enemy.kind == 1 ? 0.9f : enemy.kind == 3 ? 1.55f : 2.0f;
+                    enemy.timer = enemy.kind == 1 ? 0.9f : enemy.kind == 4 ? 2.0f : current_barrage(enemy).recovery;
                 }
             }
             else if (enemy.timer <= 0 && (enemy.kind == 2 || enemy.kind == 3 ||
@@ -1322,7 +1328,19 @@ namespace meltdown
             {
                 enemy.warning = true;
                 enemy.direction = toward.normalized();
-                enemy.timer = enemy.kind == 1 ? 0.25f : enemy.kind == 2 ? 0.5f : enemy.kind == 3 ? 0.45f : 0.7f;
+                if (enemy.kind == 2 || enemy.kind == 3)
+                {
+                    enemy.barrage_step = 0;
+                    if (enemy.kind == 2)
+                    {
+                        enemy.direction = {0, 1};
+                    }
+                    enemy.timer = current_barrage(enemy).steps.front().delay;
+                }
+                else
+                {
+                    enemy.timer = enemy.kind == 1 ? 0.25f : 0.7f;
+                }
             }
             else if ((enemy.kind == 1 || enemy.kind == 4) && toward.length() > 1.05f)
             {
@@ -1368,7 +1386,8 @@ namespace meltdown
             if (projectile.life <= 0)
                 continue;
             const Vec start = projectile.position;
-            const Vec end = start + projectile.velocity * std::min(delta, projectile.life);
+            const Vec end = start + advance_bolt(projectile.velocity, projectile.turn_degrees_per_second,
+                std::min(delta, projectile.life));
             const float end_height = projectile.height + projectile.vertical_speed * std::min(delta, projectile.life);
             const float travel = std::min(delta, projectile.life) / delta;
             float nearest = 2;

@@ -1,0 +1,15 @@
+[gd_resource type="MeltdownBarragePattern" format=3]
+
+[resource]
+resource_name = "FORGE GUNNER FAN"
+pattern_type = "rotating_stamp"
+speed_mps = 6
+damage = 8
+recovery_seconds = 1.55
+radial_copies = 1
+volleys = 1
+windup_seconds = 0.45
+interval_seconds = 0.28
+rotation_per_volley = 0
+turn_degrees_per_second = 0
+stamp = PackedVector3Array(-20.62648, 1, 0, -10.31324, 1, 0, 0, 1, 0, 10.31324, 1, 0, 20.62648, 1, 0)

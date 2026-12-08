@@ -85,6 +85,14 @@ void MeltdownArena::_bind_methods()
         "set_test_collision_boxes", "get_test_collision_boxes");
     ClassDB::bind_method(D_METHOD("restart"), &MeltdownArena::restart);
     ClassDB::bind_method(D_METHOD("set_training", "enabled"), &MeltdownArena::set_training);
+    ClassDB::bind_method(D_METHOD("set_blast_node_pattern", "pattern"), &MeltdownArena::set_blast_node_pattern);
+    ClassDB::bind_method(D_METHOD("get_blast_node_pattern"), &MeltdownArena::get_blast_node_pattern);
+    ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "blast_node_pattern", PROPERTY_HINT_RESOURCE_TYPE, "MeltdownBarragePattern"),
+        "set_blast_node_pattern", "get_blast_node_pattern");
+    ClassDB::bind_method(D_METHOD("set_forge_gunner_pattern", "pattern"), &MeltdownArena::set_forge_gunner_pattern);
+    ClassDB::bind_method(D_METHOD("get_forge_gunner_pattern"), &MeltdownArena::get_forge_gunner_pattern);
+    ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "forge_gunner_pattern", PROPERTY_HINT_RESOURCE_TYPE, "MeltdownBarragePattern"),
+        "set_forge_gunner_pattern", "get_forge_gunner_pattern");
     ClassDB::bind_method(D_METHOD("set_boss_patterns", "patterns"), &MeltdownArena::set_boss_patterns);
     ClassDB::bind_method(D_METHOD("get_boss_patterns"), &MeltdownArena::get_boss_patterns);
     ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "boss_patterns", PROPERTY_HINT_ARRAY_TYPE, "MeltdownBarragePattern"),
@@ -414,6 +422,13 @@ void MeltdownArena::_input(const Ref<InputEvent> &event)
         {
             simulation.preview_barrage(code == KEY_0 ? 9 : code - KEY_1);
         }
+        else if ((code == KEY_BRACKETLEFT || code == KEY_BRACKETRIGHT) && !simulation.enemies.empty())
+        {
+            const int count = simulation.barrage_count();
+            const int current = simulation.enemies.front().barrage_index;
+            const int next = code == KEY_BRACKETRIGHT ? current + 1 : std::max(0, current) - 1;
+            simulation.preview_barrage((next + count) % count);
+        }
     }
     const Ref<InputEventMouseMotion> motion = event;
     if (mouse_captured && motion.is_valid())
@@ -473,6 +488,23 @@ void MeltdownArena::restart()
         practice = true;
     }
     simulation.reset(practice, start_at_boss, std::move(patterns));
+    auto load_enemy_pattern = [](const Ref<MeltdownBarragePattern> &resource, meltdown::Barrage &target)
+    {
+        if (resource.is_valid())
+        {
+            meltdown::Barrage pattern;
+            if (resource->read_pattern(pattern))
+            {
+                target = std::move(pattern);
+            }
+            else
+            {
+                WARN_PRINT("Invalid enemy barrage: " + resource->get_name());
+            }
+        }
+    };
+    load_enemy_pattern(blast_node_pattern, simulation.blast_node_pattern);
+    load_enemy_pattern(forge_gunner_pattern, simulation.forge_gunner_pattern);
     if (!test_collision_boxes.is_empty())
     {
         std::vector<meltdown::StaticBox> boxes;
@@ -752,7 +784,7 @@ void MeltdownArena::draw_sector(MeshInstance3D *target, meltdown::Vec position, 
     target->set_mesh(mesh);
 }
 
-void MeltdownArena::draw_warden_volley(MeshInstance3D *target, const meltdown::Enemy &enemy)
+void MeltdownArena::draw_barrage_volley(MeshInstance3D *target, const meltdown::Enemy &enemy)
 {
     target->set_scale(Vector3(1, 1, 1));
     target->set_rotation(Vector3());
@@ -761,26 +793,41 @@ void MeltdownArena::draw_warden_volley(MeshInstance3D *target, const meltdown::E
     const auto &step = pattern.steps[enemy.barrage_step];
     const auto start = step.origin(enemy.position, enemy.direction);
     const float edge = simulation.floor_half_size();
-    for (float degrees : step.angles)
+    for (const auto &shot : step.shots)
     {
-        const auto dir = meltdown::bolt_direction(enemy.direction, degrees);
-        float range = pattern.speed * 5.0f;
-        if (std::abs(dir.x) > 0.001f)
+        const meltdown::Vec offset = meltdown::Vec{-enemy.direction.z, enemy.direction.x} * shot.offset;
+        auto point = start + offset;
+        auto velocity = meltdown::bolt_direction(enemy.direction, shot.angle) * (pattern.speed * shot.speed_scale);
+        // Keep arc chords within six degrees. Straight tells need just one sweep.
+        const int segments = std::max(1, static_cast<int>(std::ceil(std::abs(shot.turn_degrees_per_second) * 5 / 6)));
+        for (int i = 0; i < segments; ++i)
         {
-            range = std::min(range, (std::copysign(edge, dir.x) - start.x) / dir.x);
-        }
-        if (std::abs(dir.z) > 0.001f)
-        {
-            range = std::min(range, (std::copysign(edge, dir.z) - start.z) / dir.z);
-        }
-        const auto end = start + dir * range;
-        const auto hit = simulation.dungeon.sweep({start.x, 0.65f, start.z}, {end.x, 0.65f, end.z},
-            {0.16f, 0.16f, 0.16f});
-        const Vector3 tip = world(dir) * (range * std::min(1.0f, hit.fraction));
-        const Vector3 side(-dir.z * 0.16f, 0, dir.x * 0.16f);
-        for (const auto &point : {-side, side, tip + side, -side, tip + side, tip - side})
-        {
-            vertices.push_back(point);
+            const auto movement = meltdown::advance_bolt(velocity, shot.turn_degrees_per_second, 5.0f / segments);
+            const auto dir = movement.normalized();
+            float range = movement.length();
+            if (std::abs(dir.x) > 0.001f)
+            {
+                range = std::min(range, (std::copysign(edge, dir.x) - point.x) / dir.x);
+            }
+            if (std::abs(dir.z) > 0.001f)
+            {
+                range = std::min(range, (std::copysign(edge, dir.z) - point.z) / dir.z);
+            }
+            const auto end = point + dir * range;
+            const auto hit = simulation.dungeon.sweep({point.x, 0.65f, point.z}, {end.x, 0.65f, end.z},
+                {0.16f, 0.16f, 0.16f});
+            const Vector3 from = world(point - start);
+            const Vector3 tip = from + world(dir) * (range * std::min(1.0f, hit.fraction));
+            const Vector3 side(-dir.z * 0.16f, 0, dir.x * 0.16f);
+            for (const auto &vertex : {from - side, from + side, tip + side, from - side, tip + side, tip - side})
+            {
+                vertices.push_back(vertex);
+            }
+            if (hit.fraction <= 1 || range < movement.length())
+            {
+                break;
+            }
+            point = end;
         }
     }
     Array arrays;
@@ -1179,8 +1226,12 @@ void MeltdownArena::present_enemies()
             }
             else
             {
-                draw_warden_volley(visual.warning, enemy);
+                draw_barrage_volley(visual.warning, enemy);
             }
+        }
+        else if (enemy.warning && (enemy.kind == 2 || enemy.kind == 3))
+        {
+            draw_barrage_volley(visual.warning, enemy);
         }
         else if (enemy.warning)
         {
@@ -1336,7 +1387,7 @@ void MeltdownArena::present_hud()
         "\nWAVE " + String::num_int64(simulation.wave) + "/5   KILLS " + String::num_int64(simulation.kills) + "   BREAKS " + String::num_int64(simulation.broken_bullets) +
         "   DODGE " + String::num(simulation.dash_cooldown, 1) + "   TIME " + String::num(simulation.elapsed, 0) + "s");
     message->set_text(String("WASD  MOVE   LMB  FIRE   RMB  GRAPPLE   Z / X  MELEE   SHIFT  DASH   SPACE  JUMP\nQ  VENT (40)   E  OVERDRIVE (80)   F1  TRAINING   ESC  PAUSE   M  SOUND ") + (muted ? "OFF" : "ON") +
-        (start_at_boss && simulation.in_boss_room() ? "   1-9 / 0  SELECT PATTERN" : ""));
+        (start_at_boss && simulation.in_boss_room() ? "   1-9/0  SELECT    [ / ]  PREV/NEXT" : ""));
     if (skills)
     {
         const String q = heat_spent_left > 0 ? "VENT!  -40 HEAT" : overdrive || cooling ? "LOCKED" :
@@ -1424,14 +1475,17 @@ Dictionary MeltdownArena::get_snapshot() const
     if (simulation.in_boss_room())
     {
         Dictionary bolts;
+        Dictionary positions;
         for (const auto &shot : simulation.projectiles)
         {
             if (!shot.record)
             {
                 bolts[shot.id] = world(shot.velocity);
+                positions[shot.id] = world(shot.position);
             }
         }
         result["boss_bolts"] = bolts;
+        result["boss_bolt_positions"] = positions;
     }
     result["fragments"] = static_cast<int>(simulation.fragments.size());
     result["finished"] = simulation.finished;

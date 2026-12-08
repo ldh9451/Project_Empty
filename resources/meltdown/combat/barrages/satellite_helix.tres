@@ -1,0 +1,15 @@
+[gd_resource type="MeltdownBarragePattern" format=3]
+
+[resource]
+resource_name = "SATELLITE HELIX"
+pattern_type = "rotating_stamp"
+speed_mps = 4.5
+damage = 5
+recovery_seconds = 1.45
+radial_copies = 4
+volleys = 6
+windup_seconds = 0.95
+interval_seconds = 0.2
+rotation_per_volley = 13
+turn_degrees_per_second = 0
+stamp = PackedVector3Array(0, 1.2, 0, 4, 1.1, 0, 36, 0.69, 0)

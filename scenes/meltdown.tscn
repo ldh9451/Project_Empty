@@ -1,4 +1,4 @@
-[gd_scene load_steps=42 format=3]
+[gd_scene load_steps=56 format=3]
 
 [ext_resource type="GDExtension" path="res://bin/project_h.gdextension" id="1_extension"]
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/aimed_fan.tres" id="aimed_fan"]
@@ -11,6 +11,20 @@
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/twin_spiral.tres" id="twin_spiral"]
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/split_gate.tres" id="split_gate"]
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/woven_fan.tres" id="woven_fan"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/arrow_wheel.tres" id="arrow_wheel"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/ember_sigil.tres" id="ember_sigil"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/orbit_gates.tres" id="orbit_gates"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/petal_vortex.tres" id="petal_vortex"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/scallop_fan.tres" id="scallop_fan"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/braided_ribbons.tres" id="braided_ribbons"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/clockwork_arcs.tres" id="clockwork_arcs"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/bent_spokes.tres" id="bent_spokes"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/crossfire_lanes.tres" id="crossfire_lanes"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/shutter_fan.tres" id="shutter_fan"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/satellite_helix.tres" id="satellite_helix"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/cinder_bouquets.tres" id="cinder_bouquets"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/blast_node_ring.tres" id="blast_node_ring"]
+[ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/forge_gunner_fan.tres" id="forge_gunner_fan"]
 [ext_resource type="PackedScene" path="res://resources/meltdown/objects/traps/pressure_pipe/pressure_pipe.tscn" id="2_pipe"]
 [ext_resource type="PackedScene" path="res://resources/meltdown/objects/destructibles/armor_wall/armor_wall.tscn" id="3_wall"]
 [ext_resource type="PackedScene" path="res://resources/meltdown/objects/destructibles/pillar_block/pillar_block.tscn" id="4_block"]
@@ -75,7 +89,9 @@ bg_color = Color(0.96, 0.42, 0.14, 1)
 bg_color = Color(0.33, 0.77, 0.86, 1)
 
 [node name="Meltdown" type="MeltdownArena"]
-boss_patterns = Array[MeltdownBarragePattern]([ExtResource("aimed_fan"), ExtResource("alternating_ports"), ExtResource("broken_ring"), ExtResource("sweeping_arc"), ExtResource("triple_tap"), ExtResource("crossburst"), ExtResource("closing_jaws"), ExtResource("twin_spiral"), ExtResource("split_gate"), ExtResource("woven_fan")])
+boss_patterns = Array[MeltdownBarragePattern]([ExtResource("aimed_fan"), ExtResource("alternating_ports"), ExtResource("broken_ring"), ExtResource("sweeping_arc"), ExtResource("triple_tap"), ExtResource("crossburst"), ExtResource("closing_jaws"), ExtResource("twin_spiral"), ExtResource("split_gate"), ExtResource("woven_fan"), ExtResource("arrow_wheel"), ExtResource("ember_sigil"), ExtResource("orbit_gates"), ExtResource("petal_vortex"), ExtResource("scallop_fan"), ExtResource("braided_ribbons"), ExtResource("clockwork_arcs"), ExtResource("bent_spokes"), ExtResource("crossfire_lanes"), ExtResource("shutter_fan"), ExtResource("satellite_helix"), ExtResource("cinder_bouquets")])
+blast_node_pattern = ExtResource("blast_node_ring")
+forge_gunner_pattern = ExtResource("forge_gunner_fan")
 training_target_visual = ExtResource("actor0")
 spark_hound_visual = ExtResource("actor1")
 blast_node_visual = ExtResource("actor2")

@@ -16,6 +16,7 @@ muzzle_offset_m = 0
 angles_degrees = PackedFloat32Array(-7, 7)
 
 [resource]
+pattern_type = "sequence"
 resource_name = "CLOSING JAWS"
 speed_mps = 5.8
 damage = 8

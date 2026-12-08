@@ -1,0 +1,15 @@
+[gd_resource type="MeltdownBarragePattern" format=3]
+
+[resource]
+resource_name = "SHUTTER FAN"
+pattern_type = "rotating_stamp"
+speed_mps = 4.5
+damage = 5
+recovery_seconds = 1.45
+radial_copies = 1
+volleys = 4
+windup_seconds = 0.95
+interval_seconds = 0.35
+rotation_per_volley = 6
+turn_degrees_per_second = 0
+stamp = PackedVector3Array(-66, 1, 0, -61, 1, 0, -56, 1, 0, -51, 1, 0, -46, 1, 0, -25, 1, 0, -20, 1, 0, -15, 1, 0, 6, 1, 0, 11, 1, 0, 16, 1, 0, 38, 1, 0, 43, 1, 0, 48, 1, 0, 53, 1, 0)

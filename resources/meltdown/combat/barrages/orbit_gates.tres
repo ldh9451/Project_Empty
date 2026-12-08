@@ -1,0 +1,15 @@
+[gd_resource type="MeltdownBarragePattern" format=3]
+
+[resource]
+resource_name = "ORBIT GATES"
+pattern_type = "rotating_stamp"
+speed_mps = 4.5
+damage = 5
+recovery_seconds = 1.45
+radial_copies = 1
+volleys = 3
+windup_seconds = 0.95
+interval_seconds = 0.43
+rotation_per_volley = 43
+turn_degrees_per_second = 0
+stamp = PackedVector3Array(35, 1, 0, 51, 1, 0, 67, 1, 0, 83, 1, 0, 99, 1, 0, 115, 1, 0, 131, 1, 0, 147, 1, 0, 163, 1, 0, 179, 1, 0, 195, 1, 0, 211, 1, 0, 227, 1, 0, 243, 1, 0, 259, 1, 0, 275, 1, 0, 291, 1, 0, 307, 1, 0, 323, 1, 0)

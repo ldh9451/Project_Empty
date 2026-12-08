@@ -20,6 +20,30 @@ void MeltdownBarrageStep::_bind_methods()
 
 void MeltdownBarragePattern::_bind_methods()
 {
+    ClassDB::bind_method(D_METHOD("set_pattern_type", "value"), &MeltdownBarragePattern::set_pattern_type);
+    ClassDB::bind_method(D_METHOD("get_pattern_type"), &MeltdownBarragePattern::get_pattern_type);
+    ADD_PROPERTY(PropertyInfo(Variant::STRING, "pattern_type", PROPERTY_HINT_ENUM, "sequence,rotating_stamp,mirrored_stamp"), "set_pattern_type", "get_pattern_type");
+    ClassDB::bind_method(D_METHOD("set_stamp", "value"), &MeltdownBarragePattern::set_stamp);
+    ClassDB::bind_method(D_METHOD("get_stamp"), &MeltdownBarragePattern::get_stamp);
+    ADD_PROPERTY(PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "stamp"), "set_stamp", "get_stamp");
+    ClassDB::bind_method(D_METHOD("set_radial_copies", "value"), &MeltdownBarragePattern::set_radial_copies);
+    ClassDB::bind_method(D_METHOD("get_radial_copies"), &MeltdownBarragePattern::get_radial_copies);
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "radial_copies", PROPERTY_HINT_RANGE, "1,64,1"), "set_radial_copies", "get_radial_copies");
+    ClassDB::bind_method(D_METHOD("set_volleys", "value"), &MeltdownBarragePattern::set_volleys);
+    ClassDB::bind_method(D_METHOD("get_volleys"), &MeltdownBarragePattern::get_volleys);
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "volleys", PROPERTY_HINT_RANGE, "1,64,1"), "set_volleys", "get_volleys");
+    ClassDB::bind_method(D_METHOD("set_windup_seconds", "value"), &MeltdownBarragePattern::set_windup_seconds);
+    ClassDB::bind_method(D_METHOD("get_windup_seconds"), &MeltdownBarragePattern::get_windup_seconds);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "windup_seconds", PROPERTY_HINT_RANGE, "0.1,10,0.05"), "set_windup_seconds", "get_windup_seconds");
+    ClassDB::bind_method(D_METHOD("set_interval_seconds", "value"), &MeltdownBarragePattern::set_interval_seconds);
+    ClassDB::bind_method(D_METHOD("get_interval_seconds"), &MeltdownBarragePattern::get_interval_seconds);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "interval_seconds", PROPERTY_HINT_RANGE, "0.1,10,0.05"), "set_interval_seconds", "get_interval_seconds");
+    ClassDB::bind_method(D_METHOD("set_rotation_per_volley", "value"), &MeltdownBarragePattern::set_rotation_per_volley);
+    ClassDB::bind_method(D_METHOD("get_rotation_per_volley"), &MeltdownBarragePattern::get_rotation_per_volley);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rotation_per_volley", PROPERTY_HINT_RANGE, "-360,360,1"), "set_rotation_per_volley", "get_rotation_per_volley");
+    ClassDB::bind_method(D_METHOD("set_turn_degrees_per_second", "value"), &MeltdownBarragePattern::set_turn_degrees_per_second);
+    ClassDB::bind_method(D_METHOD("get_turn_degrees_per_second"), &MeltdownBarragePattern::get_turn_degrees_per_second);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "turn_degrees_per_second", PROPERTY_HINT_RANGE, "-120,120,1"), "set_turn_degrees_per_second", "get_turn_degrees_per_second");
     ClassDB::bind_method(D_METHOD("set_speed_mps", "value"), &MeltdownBarragePattern::set_speed_mps);
     ClassDB::bind_method(D_METHOD("get_speed_mps"), &MeltdownBarragePattern::get_speed_mps);
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed_mps", PROPERTY_HINT_RANGE, "0.1,30,0.1"),
@@ -41,8 +65,7 @@ void MeltdownBarragePattern::_bind_methods()
 bool MeltdownBarragePattern::read_pattern(meltdown::Barrage &pattern) const
 {
     if (get_name().is_empty() || !(speed_mps >= 0.1f && speed_mps <= 30) ||
-        !(damage >= 0.1f && damage <= 100) || !(recovery_seconds >= 0.1f && recovery_seconds <= 10) ||
-        steps.is_empty() || steps.size() > 64)
+        !(damage >= 0.1f && damage <= 100) || !(recovery_seconds >= 0.1f && recovery_seconds <= 10))
     {
         return false;
     }
@@ -51,6 +74,49 @@ bool MeltdownBarragePattern::read_pattern(meltdown::Barrage &pattern) const
     pattern.damage = damage;
     pattern.recovery = recovery_seconds;
     pattern.steps.clear();
+    if (pattern_type != "sequence")
+    {
+        const bool mirrored = pattern_type == "mirrored_stamp";
+        const int sides = mirrored ? 2 : 1;
+        if ((!mirrored && pattern_type != "rotating_stamp") || stamp.is_empty() ||
+            radial_copies < 1 || radial_copies > 64 || stamp.size() > 64 / (radial_copies * sides) ||
+            volleys < 1 || volleys > 64 || !(windup_seconds >= 0.1f && windup_seconds <= 10) ||
+            !(interval_seconds >= 0.1f && interval_seconds <= 10) ||
+            !(std::abs(rotation_per_volley) <= 360) || !(std::abs(turn_degrees_per_second) <= 120))
+        {
+            return false;
+        }
+        for (const Vector3 &seed : stamp)
+        {
+            if (!seed.is_finite() || seed.y < 0.1f || seed.y > 3 || std::abs(seed.z) > 2)
+            {
+                return false;
+            }
+        }
+        for (int volley = 0; volley < volleys; ++volley)
+        {
+            meltdown::BarrageStep step{volley == 0 ? windup_seconds : interval_seconds, 0, {}};
+            for (int copy = 0; copy < radial_copies; ++copy)
+            {
+                const float base = copy * 360.0f / radial_copies;
+                for (int side = 0; side < sides; ++side)
+                {
+                    const float sign = side == 0 ? 1.0f : -1.0f;
+                    for (const Vector3 &seed : stamp)
+                    {
+                        step.shots.push_back({base + sign * (seed.x + volley * rotation_per_volley),
+                            seed.y, sign * seed.z, sign * turn_degrees_per_second});
+                    }
+                }
+            }
+            pattern.steps.push_back(std::move(step));
+        }
+        return true;
+    }
+    if (steps.is_empty() || steps.size() > 64)
+    {
+        return false;
+    }
     for (int i = 0; i < steps.size(); ++i)
     {
         Ref<MeltdownBarrageStep> resource = steps[i];
@@ -73,7 +139,7 @@ bool MeltdownBarragePattern::read_pattern(meltdown::Barrage &pattern) const
             {
                 return false;
             }
-            step.angles.push_back(degrees);
+            step.shots.push_back({degrees});
         }
         pattern.steps.push_back(std::move(step));
     }

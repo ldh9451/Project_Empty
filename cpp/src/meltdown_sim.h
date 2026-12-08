@@ -61,11 +61,19 @@ namespace meltdown
         }
     };
 
+    struct BarrageShot
+    {
+        float angle = 0;
+        float speed_scale = 1;
+        float offset = 0;
+        float turn_degrees_per_second = 0;
+    };
+
     struct BarrageStep
     {
         float delay = 0.95f;
         float muzzle_offset = 0;
-        std::vector<float> angles = {-30, -15, 0, 15, 30};
+        std::vector<BarrageShot> shots = {{-30}, {-15}, {0}, {15}, {30}};
 
         Vec origin(Vec center, Vec aim) const
         {
@@ -86,6 +94,22 @@ namespace meltdown
     {
         const float angle = std::atan2(aim.x, aim.z) + degrees * pi / 180.0f;
         return {std::sin(angle), std::cos(angle)};
+    }
+
+    // Exact displacement on a constant-speed circular arc, also used for the ground tell.
+    inline Vec advance_bolt(Vec &velocity, float turn_degrees_per_second, float seconds)
+    {
+        if (turn_degrees_per_second == 0)
+        {
+            return velocity * seconds;
+        }
+        const float radians = turn_degrees_per_second * pi / 180.0f * seconds;
+        const float half = radians * 0.5f;
+        const float scale = std::abs(half) < 0.0001f ? 1.0f : std::sin(half) / half;
+        const Vec perpendicular{velocity.z, -velocity.x};
+        const Vec displacement = (velocity * std::cos(half) + perpendicular * std::sin(half)) * (seconds * scale);
+        velocity = velocity * std::cos(radians) + perpendicular * std::sin(radians);
+        return displacement;
     }
 
     inline bool in_sector(Vec offset, Vec direction, float radius, float degrees)
@@ -225,6 +249,7 @@ namespace meltdown
         float height = muzzle_height;
         float vertical_speed = 0;
         bool gun_round = false;
+        float turn_degrees_per_second = 0;
     };
 
     struct Fragment
@@ -308,6 +333,7 @@ namespace meltdown
         void update_enemies(float delta);
         void update_warden(Enemy &enemy);
         void start_barrage(Enemy &enemy, int index);
+        bool fire_barrage_step(Enemy &enemy);
         void update_projectiles(float delta, Vec old_player);
         void burst(Vec position, int count);
         void spawn_enemy(int kind, Vec position);
@@ -326,6 +352,10 @@ namespace meltdown
         Vec steer(Enemy &enemy, Vec target) const;
 
     public:
+        Barrage blast_node_pattern{"BLAST NODE RING", 4.5f, 8, 2,
+            {{0.5f, 0, {{0}, {45}, {90}, {135}, {180}, {225}, {270}, {315}}}}};
+        Barrage forge_gunner_pattern{"FORGE GUNNER FAN", 6, 8, 1.55f,
+            {{0.45f, 0, {{-0.36f * 180 / pi}, {-0.18f * 180 / pi}, {0}, {0.18f * 180 / pi}, {0.36f * 180 / pi}}}}};
         Vec player;
         float player_height = 0;
         bool pulling = false;
@@ -405,6 +435,14 @@ namespace meltdown
         }
         const Barrage &current_barrage(const Enemy &enemy) const
         {
+            if (enemy.kind == 2)
+            {
+                return blast_node_pattern;
+            }
+            if (enemy.kind == 3)
+            {
+                return forge_gunner_pattern;
+            }
             return barrages[enemy.barrage_index];
         }
         int barrage_count() const

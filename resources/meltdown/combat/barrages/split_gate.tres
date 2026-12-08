@@ -6,6 +6,7 @@ muzzle_offset_m = 0
 angles_degrees = PackedFloat32Array(-45, -33, -21, 21, 33, 45)
 
 [resource]
+pattern_type = "sequence"
 resource_name = "SPLIT GATE"
 speed_mps = 5
 damage = 8

@@ -76,6 +76,47 @@ void boss_tests()
         "Campaign restart restores the original map and enemies");
 }
 
+void regular_barrage_tests()
+{
+    using namespace meltdown;
+    for (int kind : {2, 3})
+    {
+        Simulation game;
+        game.reset(true);
+        game.environment.clear();
+        game.enemies.resize(1);
+        Enemy &shooter = game.enemies.front();
+        shooter.kind = kind;
+        shooter.position = {0, 0};
+        shooter.timer = 0;
+        game.player = {8, 0};
+        game.tick(0.01f, {});
+        check(shooter.warning && game.projectiles.empty(), "Both ordinary shooters wait for their tell");
+        for (int i = 0; i < 60 && game.projectiles.empty(); ++i)
+        {
+            game.tick(0.01f, {});
+        }
+        const auto &shots = game.projectiles;
+        check(shots.size() == (kind == 2 ? 8 : 5), "Regular shooter keeps its original volley size");
+        if (shots.size() >= 3)
+        {
+            const Vec expected = kind == 2 ? Vec{0, 4.5f} : Vec{6, 0};
+            const auto &shot = shots[kind == 2 ? 0 : 2];
+            check((shot.velocity - expected).length() < 0.001f && shot.damage == 8,
+                "Blast ring has a fixed heading and the gunner fan aims at the player");
+        }
+        game.projectiles.clear();
+        auto &pattern = kind == 2 ? game.blast_node_pattern : game.forge_gunner_pattern;
+        pattern.steps = {{0.1f, 0, {{0}}}, {0.2f, 0, {{-25}, {25}}}};
+        shooter.timer = 0;
+        for (int i = 0; i < 36; ++i)
+        {
+            game.tick(0.01f, {});
+        }
+        check(game.projectiles.size() == 3 && !shooter.warning, "A replacement two-stage pattern also runs on regular enemies");
+    }
+}
+
 void environment_tests()
 {
     using namespace meltdown;
@@ -626,6 +667,7 @@ void shrine_chain_tests()
 
 int main()
 {
+    regular_barrage_tests();
     cathedral_collision_tests();
     shrine_chain_tests();
     gun_and_wire_tests();

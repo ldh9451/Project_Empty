@@ -1,6 +1,6 @@
 # MELTDOWN — 기술 설계
 
-- 버전: v0.9.6 / 2026-12-09
+- 버전: v0.10.0 / 2026-12-09
 - 상태: 기존 빌드 조사, 순수 C++ 전투 및 Godot 연결 구현, Windows Debug/Release DLL 빌드와 Debug 실행 검증.
 - 참조: [GAME_DESIGN.md](GAME_DESIGN.md), [COMBAT_DESIGN.md](COMBAT_DESIGN.md), [ROADMAP.md](ROADMAP.md)
 
@@ -222,13 +222,25 @@ v0.2.2에서 작은 복셀 샘플 생성기/시각 스크립트/셰이더/씬 6�
 
 ## 7. 데이터/리소스
 
-### 보스 탄막 편집 (v0.6.0)
+### 보스·일반 적 탄막 편집
 
-단독 보스 씬은 배열에서 유효하게 로드된 처음 10개를 숫자 키에 연결한다. 프리뷰와 자동 순환 모두 같은 발사 시작 함수를 사용한다. HUD 분모는 실제 로드된 패턴 수다.
+단독 보스 씬은 배열에서 유효하게 로드된 처음 10개를 숫자 키에 연결하고 대괄호로 전체 배열을 탐색한다. 프리뷰와 자동 순환 모두 같은 발사 시작 함수를 사용한다. HUD 분모는 실제 로드된 패턴 수다.
 
-`scenes/meltdown.tscn`의 Meltdown 루트에서 **Boss Patterns** 배열을 편집한다. `resources/meltdown/combat/barrages/`의 `.tres` 10종을 드래그해 추가·재정렬할 수 있다. 특정 패턴을 반복 연습하려면 `scenes/kiln_boss.tscn`의 루트에서 배열을 해당 리소스 하나로 지정하고 F6을 누른다. 다른 변형은 기존 `.tres`를 복제하고 Resource Name을 바꿔 만든다. 공유 리소스의 수정을 적용하려면 한 판을 다시 시작한다.
+`scenes/meltdown.tscn`의 Meltdown 루트에서 **Boss Patterns** 배열을 편집한다. `resources/meltdown/combat/barrages/`의 보스용 `.tres` 22종을 드래그해 추가·재정렬할 수 있다. 특정 패턴을 반복 연습하려면 `scenes/kiln_boss.tscn`의 루트에서 배열을 해당 리소스 하나로 지정하고 F6을 누른다. 다른 변형은 기존 `.tres`를 복제하고 Resource Name을 바꿔 만든다. 공유 리소스의 수정을 적용하려면 한 판을 다시 시작한다.
 
 `MeltdownBarragePattern`의 Resource Name은 HUD 이름이다. `speed_mps`, `damage`, `recovery_seconds`는 패턴 전체에 적용된다. `steps` 배열의 각 `MeltdownBarrageStep`에서 `delay_seconds`는 직전 발사부터 다음 발사까지의 예고 시간(첫 단계는 패턴 시작 기준), `muzzle_offset_m`은 보스 오른쪽 방향의 발사 위치, `angles_degrees`는 동시에 쏠 탄들의 방향이다. 0°는 패턴 시작 시점에 고정한 플레이어 방향이며 +Z 조준 시 +90°는 +X다. 예를 들어 `alternating_ports.tres`는 왼쪽 0.8m에서 0.9초 뒤 3발, 이어 오른쪽 0.8m에서 0.55초 뒤 3발을 쏜다.
+
+`pattern_type`은 세 가지 중 하나를 선택한다. 새 패턴은 `.tres`를 복제해 Inspector에서 값을 바꾸고 원하는 적 슬롯에 배정한다.
+
+| 타입 | 생성 규칙 |
+|---|---|
+| `sequence` | `steps`에 기록한 발사 순서와 각도를 그대로 사용한다. 타입을 생략한 이전 리소스도 이 방식이다. |
+| `rotating_stamp` | `stamp`의 탄 묶음을 원 둘레에 등간격으로 복사하고 회차마다 각도를 더한다. |
+| `mirrored_stamp` | 탄 묶음의 각도, 발사구 오프셋, 비행 중 회전 방향을 좌우로 반사한다. 원주 복사와 조합할 수 있다. |
+
+`stamp` 한 항목의 X는 조준 방향 기준 각도(°), Y는 기본 탄속 배율(0.1~3), Z는 좌우 발사구 위치(−2~2m)다. `radial_copies`는 원주 복사 수, `volleys`는 발사 횟수, `rotation_per_volley`는 다음 회차의 발사각 변화(°)다. `turn_degrees_per_second`는 발사 후 초당 회전각이다. `windup_seconds`는 첫 예고, `interval_seconds`는 회차 간 간격이다. 예를 들어 `arrow_wheel.tres`의 화살촉 5발 × 4방향 × 3회는 60발이다. 스탬프 타입은 한 회차 64발, 패턴당 64회까지 읽는다. 전체 투사체 동시 상한은 256개다.
+
+일반 적은 같은 루트의 **Blast Node Pattern**과 **Forge Gunner Pattern**을 사용한다. 방사형은 월드 +Z, 사격형과 보스는 예고 시작 때 플레이어가 있던 방향을 0°로 삼는다. 리소스의 회복 시간과 단계 타이머를 일반 적에게도 적용한다. 곡선탄은 일정한 각속도로 이동하며 바닥 전조는 같은 원호를 최대 6° 단위의 선분으로 보여 준다.
 
 `MeltdownArena::restart()`가 유효한 리소스를 순수 C++ 값으로 복사한다. 잘못된 슬롯은 경고와 함께 건너뛰고 유효한 항목이 없으면 기존 5발 부채꼴을 사용한다. Simulation이 패턴 순번과 단계 타이머를 소유한다. 바닥 전조와 탄은 해당 단계의 발사 위치·각도를 공유한다. 전조는 탄 수명과 현재 벽·맵 경계까지 표시한다. 발사구 오프셋은 외형 기준 위치이며, 부위 파괴에 따른 발사 취소는 후속 작업이다. 패턴 구성의 참고 자료는 [BulletML Reference](https://www.asahi-net.or.jp/~cs8k-cyu/bulletml/bulletml_ref_e.html)와 [Godot Resources](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html)다.
 
@@ -286,6 +298,8 @@ v0.2.2에서 작은 복셀 샘플 생성기/시각 스크립트/셰이더/씬 6�
 - 엔진 또는 테스트 환경 부족 시 실행하지 못한 항목과 재현 절차를 명시.
 
 ## 9. 변경 이력
+
+- v0.10.0 / 2026-12-09: 공용 탄막 리소스의 생성 타입, 일반 적 슬롯과 곡선 궤도 계산 기준을 기록했다.
 
 - v0.9.6 / 2026-12-09: 거리에 따른 깊이 임계값과 Forward+ 법선 경계, 낮 조명 시안을 기록했다.
 - v0.9.5 / 2026-12-09: 궁문·석재 공용 셀 조명과 화면 해상도 윤곽, 재질 편집 위치를 기록했다.

@@ -48,6 +48,14 @@ namespace godot
     {
         GDCLASS(MeltdownBarragePattern, Resource)
 
+        String pattern_type = "sequence";
+        PackedVector3Array stamp;
+        int radial_copies = 1;
+        int volleys = 1;
+        float windup_seconds = 0.8f;
+        float interval_seconds = 0.25f;
+        float rotation_per_volley = 0;
+        float turn_degrees_per_second = 0;
         float speed_mps = 6;
         float damage = 10;
         float recovery_seconds = 1.25f;
@@ -57,6 +65,70 @@ namespace godot
         static void _bind_methods();
 
     public:
+        void set_pattern_type(const String &value)
+        {
+            pattern_type = value;
+        }
+        String get_pattern_type() const
+        {
+            return pattern_type;
+        }
+        void set_stamp(const PackedVector3Array &value)
+        {
+            stamp = value;
+        }
+        PackedVector3Array get_stamp() const
+        {
+            return stamp;
+        }
+        void set_radial_copies(int value)
+        {
+            radial_copies = value;
+        }
+        int get_radial_copies() const
+        {
+            return radial_copies;
+        }
+        void set_volleys(int value)
+        {
+            volleys = value;
+        }
+        int get_volleys() const
+        {
+            return volleys;
+        }
+        void set_windup_seconds(float value)
+        {
+            windup_seconds = value;
+        }
+        float get_windup_seconds() const
+        {
+            return windup_seconds;
+        }
+        void set_interval_seconds(float value)
+        {
+            interval_seconds = value;
+        }
+        float get_interval_seconds() const
+        {
+            return interval_seconds;
+        }
+        void set_rotation_per_volley(float value)
+        {
+            rotation_per_volley = value;
+        }
+        float get_rotation_per_volley() const
+        {
+            return rotation_per_volley;
+        }
+        void set_turn_degrees_per_second(float value)
+        {
+            turn_degrees_per_second = value;
+        }
+        float get_turn_degrees_per_second() const
+        {
+            return turn_degrees_per_second;
+        }
         void set_speed_mps(float value)
         {
             speed_mps = value;

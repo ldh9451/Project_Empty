@@ -11,6 +11,7 @@ muzzle_offset_m = 0.8
 angles_degrees = PackedFloat32Array(-20, 0, 20)
 
 [resource]
+pattern_type = "sequence"
 resource_name = "ALTERNATING PORTS"
 speed_mps = 5.5
 damage = 8

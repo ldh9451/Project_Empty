@@ -141,6 +141,8 @@ namespace godot
         PackedVector3Array test_collision_boxes;
         bool practice = false;
         bool start_at_boss = false;
+        Ref<MeltdownBarragePattern> blast_node_pattern;
+        Ref<MeltdownBarragePattern> forge_gunner_pattern;
         TypedArray<MeltdownBarragePattern> boss_patterns;
         Node3D *boundary = nullptr;
         Node3D *kiln = nullptr;
@@ -170,7 +172,7 @@ namespace godot
         MeshInstance3D *box(Node3D *parent, Vector3 position, Vector3 size, const Ref<StandardMaterial3D> &material);
         void draw_sector(MeshInstance3D *target, meltdown::Vec position, meltdown::Vec direction, float radius, float angle);
         void draw_charge(MeshInstance3D *target, const meltdown::Enemy &enemy);
-        void draw_warden_volley(MeshInstance3D *target, const meltdown::Enemy &enemy);
+        void draw_barrage_volley(MeshInstance3D *target, const meltdown::Enemy &enemy);
         void draw_ring(MeshInstance3D *target, meltdown::Vec position, float radius, float width, float fraction);
         void update_feedback(float delta);
         void present_environment();
@@ -194,6 +196,22 @@ namespace godot
         PackedVector3Array get_test_collision_boxes() const
         {
             return test_collision_boxes;
+        }
+        void set_blast_node_pattern(const Ref<MeltdownBarragePattern> &value)
+        {
+            blast_node_pattern = value;
+        }
+        Ref<MeltdownBarragePattern> get_blast_node_pattern() const
+        {
+            return blast_node_pattern;
+        }
+        void set_forge_gunner_pattern(const Ref<MeltdownBarragePattern> &value)
+        {
+            forge_gunner_pattern = value;
+        }
+        Ref<MeltdownBarragePattern> get_forge_gunner_pattern() const
+        {
+            return forge_gunner_pattern;
         }
         void set_boss_patterns(const TypedArray<MeltdownBarragePattern> &value)
         {

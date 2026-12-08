@@ -1,0 +1,15 @@
+[gd_resource type="MeltdownBarragePattern" format=3]
+
+[resource]
+resource_name = "EMBER SIGIL"
+pattern_type = "rotating_stamp"
+speed_mps = 4.5
+damage = 5
+recovery_seconds = 1.45
+radial_copies = 1
+volleys = 3
+windup_seconds = 0.95
+interval_seconds = 0.5
+rotation_per_volley = 0
+turn_degrees_per_second = 0
+stamp = PackedVector3Array(-14.03624, 0.94831, 0, -12.76766, 1.04073, 0, -5.91495, 1.11594, 0, 0, 1.205, 0, 0, 1.015, 0, 5.91495, 1.11594, 0, 12.76766, 1.04073, 0, 14.03624, 0.94831, 0, 7.93555, 0.83298, 0, 0, 0.73, 0, -7.93555, 0.83298, 0)
