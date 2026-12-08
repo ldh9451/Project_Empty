@@ -27,13 +27,14 @@ func run() -> void:
     var camera: Camera3D = game.get_node("Camera")
     var outline: MeshInstance3D = camera.get_node("InkOutline")
     var material: ShaderMaterial = outline.material_override
+    var authored_width: float = material.get_shader_parameter("width_pixels")
     material.set_shader_parameter("width_pixels", 0.0)
     var plain := await screenshot()
-    material.set_shader_parameter("width_pixels", 1.0)
+    material.set_shader_parameter("width_pixels", authored_width)
     var ink := await screenshot()
-    material.set_shader_parameter("pixel_height", 800.0)
-    var fine := await screenshot()
     material.set_shader_parameter("pixel_height", 400.0)
+    var coarse := await screenshot()
+    material.set_shader_parameter("pixel_height", 0.0)
     var changed := 0
     var hud_changed := 0
     var grid_changed := 0
@@ -42,7 +43,7 @@ func run() -> void:
         for x in ink.get_width():
             var a := plain.get_pixel(x, y)
             var b := ink.get_pixel(x, y)
-            if b != fine.get_pixel(x, y):
+            if b != coarse.get_pixel(x, y):
                 grid_changed += 1
                 if Rect2i(30, 124, 196, 7).has_point(Vector2i(x, y)):
                     grid_hud_changed += 1

@@ -3,12 +3,15 @@ render_mode ambient_light_disabled, specular_disabled;
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool terrain_palette = true;
-uniform vec4 floor_color : source_color = vec4(0.53, 0.55, 0.64, 1.0);
-uniform vec4 wall_color : source_color = vec4(0.38, 0.47, 0.49, 1.0);
-uniform vec4 ink_color : source_color = vec4(0.09, 0.10, 0.20, 1.0);
-uniform float texture_strength : hint_range(0.0, 1.0) = 0.45;
+uniform vec4 floor_color : source_color = vec4(0.74, 0.75, 0.72, 1.0);
+uniform vec4 warm_slab_color : source_color = vec4(0.83, 0.77, 0.66, 1.0);
+uniform vec4 wall_color : source_color = vec4(0.27, 0.62, 0.64, 1.0);
+uniform vec4 ink_color : source_color = vec4(0.19, 0.28, 0.45, 1.0);
+uniform float texture_strength : hint_range(0.0, 1.0) = 0.065;
 varying vec3 surface_position;
 varying vec3 surface_normal;
+
+#include "res://resources/meltdown/rendering/cel_light.gdshaderinc"
 
 float hash(vec2 p)
 {
@@ -61,15 +64,17 @@ void fragment()
     float patch = hash(floor(p * 1.7));
     if (floor_surface)
     {
-        vec2 texel = floor(p * 16.0) / 16.0;
-        float row = floor(texel.y);
-        vec2 tile = vec2(texel.x / 1.5 + mod(row, 2.0) * 0.5, texel.y);
+        float row = floor(p.y);
+        vec2 tile = vec2(p.x / 1.5 + mod(row, 2.0) * 0.5, p.y);
         float slab = hash(floor(tile));
-        vec2 seam = fract(tile);
-        float joint = max(1.0 - step(0.035, seam.x), 1.0 - step(0.05, seam.y));
-        float wear = hash(floor(texel * 4.0));
-        stone *= 0.81 + slab * 0.23 + floor(wear * 3.0) * 0.018;
-        stone = mix(stone, ink_color.rgb, joint * (0.15 + 0.13 * wear));
+        vec2 centered = abs(fract(tile + 0.5) - 0.5);
+        vec2 antialias_joint = max(fwidth(p / vec2(1.5, 1.0)), vec2(0.001));
+        vec2 seam = 1.0 - smoothstep(vec2(0.011), vec2(0.011) + antialias_joint, centered);
+        vec2 readable = 1.0 - smoothstep(vec2(0.02), vec2(0.11), antialias_joint);
+        float joint = max(seam.x * readable.x, seam.y * readable.y);
+        stone *= mix(vec3(1.0), warm_slab_color.rgb / max(floor_color.rgb, vec3(0.001)), step(0.72, slab) * 0.68);
+        stone *= 0.94 + slab * 0.1;
+        stone = mix(stone, ink_color.rgb, joint * 0.23);
     }
     stone *= 0.94 + patch * 0.06;
     stone = mix(stone, ink_color.rgb, scratch * texture_strength);
@@ -80,22 +85,4 @@ void fragment()
         stone = mix(stone, ink_color.rgb, joint * 0.65);
     }
     ALBEDO = stone;
-    ROUGHNESS = 1.0;
-    SPECULAR = 0.0;
-}
-
-void light()
-{
-    float facing = dot(NORMAL, LIGHT);
-    float band = facing > 0.65 ? 1.0 : facing > 0.15 ? 0.72 : 0.4;
-    if (LIGHT_IS_DIRECTIONAL)
-    {
-        band *= smoothstep(0.15, 0.55, ATTENUATION);
-        vec3 shaded = mix(ink_color.rgb, ALBEDO, band);
-        DIFFUSE_LIGHT += shaded / max(ALBEDO, vec3(0.001)) * LIGHT_COLOR / PI;
-    }
-    else
-    {
-        DIFFUSE_LIGHT += max(facing, 0.0) * LIGHT_COLOR * ATTENUATION / PI;
-    }
 }

@@ -60,6 +60,7 @@ namespace meltdown
     void DungeonGrid::create_floor(int half_size)
     {
         chunks.clear();
+        static_boxes.clear();
         for (int z = -half_size; z < half_size; ++z)
         {
             for (int x = -half_size; x < half_size; ++x)
@@ -137,6 +138,38 @@ namespace meltdown
             }
             if (enter <= leave && leave > 0.00001f && enter < hit.fraction)
                 hit = {enter, p};
+        }
+        for (size_t i = 0; i < static_boxes.size(); ++i)
+        {
+            const auto &box = static_boxes[i];
+            float enter = 0, leave = 1;
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                const float movement = end[axis] - start[axis];
+                const float low = box.low[axis] - half[axis];
+                const float high = box.high[axis] + half[axis];
+                if (std::abs(movement) < 0.000001f)
+                {
+                    if (half[axis] == 0 ? start[axis] < low || start[axis] >= high :
+                        start[axis] <= low + 0.00001f || start[axis] >= high - 0.00001f)
+                    {
+                        leave = -1;
+                    }
+                    continue;
+                }
+                float a = (low - start[axis]) / movement;
+                float b = (high - start[axis]) / movement;
+                if (a > b)
+                {
+                    std::swap(a, b);
+                }
+                enter = std::max(enter, a);
+                leave = std::min(leave, b);
+            }
+            if (enter <= leave && leave > 0.00001f && enter < hit.fraction)
+            {
+                hit = {enter, {}, static_cast<int>(i)};
+            }
         }
         return hit;
     }

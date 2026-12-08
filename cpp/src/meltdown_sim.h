@@ -344,6 +344,7 @@ namespace meltdown
         DungeonCell hauled_stone;
         float trial_timer = 0;
         bool trial_open = false;
+        int wire_static_box = -1;
         CellPosition wire_cell;
         std::array<float, 3> wire_anchor{};
         GridHit trace_wire(const std::array<float, 3> &target, std::array<float, 3> &point) const;
@@ -412,6 +413,7 @@ namespace meltdown
         }
         void preview_barrage(int index);
         void reset(bool practice = true, bool start_at_boss = false, std::vector<Barrage> patterns = {});
+        void set_test_geometry(std::vector<StaticBox> boxes);
         void tick(float delta, const Input &input);
         bool wall_between(Vec start, Vec end, float padding = 0, int ignore_id = 0) const;
     };

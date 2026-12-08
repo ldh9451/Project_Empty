@@ -203,6 +203,35 @@ namespace meltdown
             else
                 position.z = object.position.z + (local.z < 0 ? -1 : 1) * (object.half_size.z + radius);
         }
+        for (const auto &box : dungeon.static_boxes)
+        {
+            if (foot_height >= box.high[1] - 0.0001f || foot_height + 1.2f <= box.low[1] + 0.0001f)
+            {
+                continue;
+            }
+            const Vec closest{std::clamp(position.x, box.low[0], box.high[0]),
+                std::clamp(position.z, box.low[2], box.high[2])};
+            const Vec away = position - closest;
+            const float distance = away.length();
+            if (distance > 0.00001f && distance < radius)
+            {
+                position = closest + away * (radius / distance);
+            }
+            else if (distance <= 0.00001f)
+            {
+                const Vec center{(box.low[0] + box.high[0]) * 0.5f, (box.low[2] + box.high[2]) * 0.5f};
+                const float x_gap = std::min(position.x - box.low[0], box.high[0] - position.x);
+                const float z_gap = std::min(position.z - box.low[2], box.high[2] - position.z);
+                if (x_gap < z_gap)
+                {
+                    position.x = position.x < center.x ? box.low[0] - radius : box.high[0] + radius;
+                }
+                else
+                {
+                    position.z = position.z < center.z ? box.low[2] - radius : box.high[2] + radius;
+                }
+            }
+        }
         const float limit = floor_half_size() - 1.0f;
         return {std::clamp(position.x, -limit, limit), std::clamp(position.z, -limit, limit)};
     }
@@ -232,6 +261,11 @@ namespace meltdown
         if (dungeon.sweep({position.x, 0.65f, position.z}, {target.x, 0.65f, target.z},
             {radius, 0.55f, radius}).fraction <= 1)
         {
+            // An occupied endpoint cannot be reached by any ground-level route.
+            if (wall_between(target, target, radius))
+            {
+                return {};
+            }
             const auto start = DungeonGrid::world_cell(position.x, 0, position.z);
             const auto goal = DungeonGrid::world_cell(target.x, 0, target.z);
             auto inside = [](CellPosition p)
@@ -683,6 +717,17 @@ namespace meltdown
         }
     }
 
+    void Simulation::set_test_geometry(std::vector<StaticBox> boxes)
+    {
+        environment.clear();
+        falling_blocks.clear();
+        collapses.clear();
+        dungeon.create_floor(floor_half_size());
+        dungeon.static_boxes = std::move(boxes);
+        trial_open = false;
+        trial_timer = 0;
+    }
+
     void Simulation::move_player(Vec displacement)
     {
         const int steps = std::max(1, static_cast<int>(std::ceil(displacement.length() / 0.15f)));
@@ -699,6 +744,29 @@ namespace meltdown
                 const float separation = enemy.radius + 0.45f;
                 if (away.length() < separation)
                     candidate = enemy.position + (away.length() > 0.001f ? away.normalized() : Vec{1, 0}) * separation;
+            }
+            // Only authored static steps opt into step-up; voxel combat keeps its original movement.
+            if (!dungeon.static_boxes.empty() && !pulling && standing())
+            {
+                float step_height = player_height;
+                for (const auto &box : dungeon.static_boxes)
+                {
+                    const Vec closest{std::clamp(candidate.x, box.low[0], box.high[0]),
+                        std::clamp(candidate.z, box.low[2], box.high[2])};
+                    if ((candidate - closest).length() < 0.44f && box.high[1] > player_height &&
+                        box.high[1] <= player_height + 0.3f)
+                    {
+                        step_height = std::max(step_height, box.high[1]);
+                    }
+                }
+                if (step_height > player_height &&
+                    dungeon.sweep({player.x, player_height + 0.6f, player.z},
+                        {player.x, step_height + 0.6f, player.z}, {0.44f, 0.599f, 0.44f}, 0, true).fraction > 1 &&
+                    dungeon.sweep({player.x, step_height + 0.6f, player.z},
+                        {candidate.x, step_height + 0.6f, candidate.z}, {0.44f, 0.599f, 0.44f}, 0, true).fraction > 1)
+                {
+                    player_height = step_height;
+                }
             }
             player = move_body(player, candidate - player, 0.45f, player_height);
         }
@@ -735,6 +803,17 @@ namespace meltdown
         jump_speed -= gravity * delta;
         if (next > player_height)
         {
+            for (const auto &box : dungeon.static_boxes)
+            {
+                const Vec closest{std::clamp(player.x, box.low[0], box.high[0]),
+                    std::clamp(player.z, box.low[2], box.high[2])};
+                if ((closest - player).length() < 0.45f && box.low[1] >= player_height + 1.2f - 0.0001f &&
+                    box.low[1] < next + 1.2f)
+                {
+                    next = box.low[1] - 1.2f;
+                    jump_speed = 0;
+                }
+            }
             // Check the player's circular footprint against the underside of overhead stone.
             constexpr float radius = 0.45f;
             constexpr float body_height = 1.2f;
@@ -757,7 +836,7 @@ namespace meltdown
                 {player.x, next, player.z}, {0.44f, 0.0f, 0.44f}, 0, true);
             if (landing.fraction <= 1)
             {
-                next = float(landing.cell.y + 1);
+                next = landing.static_box >= 0 ? dungeon.static_boxes[landing.static_box].high[1] : float(landing.cell.y + 1);
                 jump_speed = 0;
             }
         }
@@ -824,7 +903,7 @@ namespace meltdown
 
     void Simulation::pull_wire(float delta, const Input &input)
     {
-        if (!dungeon.get(wire_cell).solid())
+        if (wire_static_box < 0 && !dungeon.get(wire_cell).solid())
         {
             pulling = false;
             return;
@@ -1370,7 +1449,7 @@ namespace meltdown
             }
             if (hit_voxel)
             {
-                const auto cell = dungeon.get(voxel_hit.cell);
+                const auto cell = voxel_hit.static_box >= 0 ? DungeonCell{} : dungeon.get(voxel_hit.cell);
                 if (cell.kind == VoxelKind::Pillar)
                 {
                     for (auto &object : environment)
@@ -1509,11 +1588,15 @@ namespace meltdown
             {
                 if (input.haul)
                 {
-                    start_haul(hit.cell);
+                    if (hit.static_box < 0)
+                    {
+                        start_haul(hit.cell);
+                    }
                 }
                 else
                 {
                     wire_cell = hit.cell;
+                    wire_static_box = hit.static_box;
                     pulling = true;
                     jump_speed = 0;
                     recoil_left = 0;
@@ -1556,7 +1639,7 @@ namespace meltdown
         update_enemies(delta);
         update_projectiles(delta, old_player);
         update_falling_blocks(delta, old_player);
-        if (finished || (pulling && !dungeon.get(wire_cell).solid()))
+        if (finished || (pulling && wire_static_box < 0 && !dungeon.get(wire_cell).solid()))
         {
             pulling = false;
         }

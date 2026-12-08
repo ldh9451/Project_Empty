@@ -61,6 +61,9 @@ func run() -> void:
     # Advance ordinary physics frames at fixed delta, without waiting for vsync.
     for run_index in 3:
         game.set_training(false)
+        var measure := "frame-times" in OS.get_cmdline_user_args()
+        var samples := PackedInt64Array()
+        var previous := Time.get_ticks_usec()
         var peak_bullets := 0
         var peak_fragments := 0
         for frame in 18000:
@@ -69,10 +72,25 @@ func run() -> void:
                 break
             drive(state, run_index)
             await process_frame
+            if measure:
+                var now := Time.get_ticks_usec()
+                if frame > 0:
+                    samples.append(now - previous)
+                previous = now
             peak_bullets = maxi(peak_bullets, state.projectiles)
             peak_fragments = maxi(peak_fragments, state.fragments)
         release_controls()
         var result: Dictionary = game.get_snapshot()
+        if measure and not samples.is_empty():
+            var over_budget := 0
+            for interval in samples:
+                if interval > 16667:
+                    over_budget += 1
+            samples.sort()
+            print("COMBAT_FRAME_MS run=%d n=%d p50=%.2f p95=%.2f p99=%.2f max=%.2f over16=%d" % [
+                run_index + 1, samples.size(), samples[samples.size() / 2] / 1000.0,
+                samples[ceili(samples.size() * 0.95) - 1] / 1000.0,
+                samples[ceili(samples.size() * 0.99) - 1] / 1000.0, samples[-1] / 1000.0, over_budget])
         print("ENGINE_RUN %d: result=%s wave=%d time=%.2f kills=%d hp=%.0f peak_bullets=%d peak_fragments=%d" % [run_index + 1, "WIN" if result.won else "DEATH" if result.finished else "TIMEOUT", result.wave, result.elapsed, result.kills, result.hp, peak_bullets, peak_fragments])
         if not result.finished or result.wave < 3 or result.kills < 10:
             failures += 1

@@ -79,6 +79,10 @@ void MeltdownArena::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_dungeon_material"), &MeltdownArena::get_dungeon_material);
     ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "dungeon_material", PROPERTY_HINT_RESOURCE_TYPE, "Material"),
         "set_dungeon_material", "get_dungeon_material");
+    ClassDB::bind_method(D_METHOD("set_test_collision_boxes", "boxes"), &MeltdownArena::set_test_collision_boxes);
+    ClassDB::bind_method(D_METHOD("get_test_collision_boxes"), &MeltdownArena::get_test_collision_boxes);
+    ADD_PROPERTY(PropertyInfo(Variant::PACKED_VECTOR3_ARRAY, "test_collision_boxes"),
+        "set_test_collision_boxes", "get_test_collision_boxes");
     ClassDB::bind_method(D_METHOD("restart"), &MeltdownArena::restart);
     ClassDB::bind_method(D_METHOD("set_training", "enabled"), &MeltdownArena::set_training);
     ClassDB::bind_method(D_METHOD("set_boss_patterns", "patterns"), &MeltdownArena::set_boss_patterns);
@@ -417,7 +421,7 @@ void MeltdownArena::_input(const Ref<InputEvent> &event)
         constexpr double radians_per_pixel = 0.0025;
         orbit_yaw = std::remainder(orbit_yaw - motion->get_screen_relative().x * radians_per_pixel, Math::TAU);
         orbit_pitch = std::clamp(orbit_pitch - motion->get_screen_relative().y * 0.002f,
-            Math::deg_to_rad(-24.0f), Math::deg_to_rad(20.0f));
+            Math::deg_to_rad(-24.0f), Math::deg_to_rad(test_collision_boxes.is_empty() ? 20.0f : 40.0f));
         update_camera();
     }
 }
@@ -429,6 +433,18 @@ void MeltdownArena::_exit_tree()
         swing_audio->stop();
     if (hit_audio)
         hit_audio->stop();
+}
+
+void MeltdownArena::set_test_collision_boxes(const PackedVector3Array &value)
+{
+    ERR_FAIL_COND_MSG(value.size() % 2 != 0, "Test collision boxes require low/high pairs.");
+    for (int i = 0; i < value.size(); i += 2)
+    {
+        const Vector3 low = value[i], high = value[i + 1];
+        ERR_FAIL_COND_MSG(!low.is_finite() || !high.is_finite() || low.x >= high.x ||
+            low.y >= high.y || low.z >= high.z, "Test collision box bounds must be finite and ordered.");
+    }
+    test_collision_boxes = value;
 }
 
 void MeltdownArena::restart()
@@ -452,7 +468,21 @@ void MeltdownArena::restart()
             WARN_PRINT("Skipped invalid boss pattern in slot " + String::num_int64(i));
         }
     }
+    if (!test_collision_boxes.is_empty())
+    {
+        practice = true;
+    }
     simulation.reset(practice, start_at_boss, std::move(patterns));
+    if (!test_collision_boxes.is_empty())
+    {
+        std::vector<meltdown::StaticBox> boxes;
+        for (int i = 0; i < test_collision_boxes.size(); i += 2)
+        {
+            const Vector3 low = test_collision_boxes[i], high = test_collision_boxes[i + 1];
+            boxes.push_back({{low.x, low.y, low.z}, {high.x, high.y, high.z}});
+        }
+        simulation.set_test_geometry(std::move(boxes));
+    }
     refresh_room();
     paused = false;
     steam_left = 0;
@@ -656,6 +686,14 @@ void MeltdownArena::update_feedback(float delta)
 
 void MeltdownArena::draw_ring(MeshInstance3D *target, meltdown::Vec position, float radius, float width, float fraction)
 {
+    target->set_position(world(position, 0.09f));
+    const bool reusable = fraction == 1 && target != vent_ring;
+    const auto key = std::make_pair(radius, width);
+    if (reusable && full_ring_meshes.count(key))
+    {
+        target->set_mesh(full_ring_meshes.at(key));
+        return;
+    }
     PackedVector3Array vertices;
     const float inner = std::max(0.0f, radius - width);
     for (int i = 0; i < 64; ++i)
@@ -678,21 +716,31 @@ void MeltdownArena::draw_ring(MeshInstance3D *target, meltdown::Vec position, fl
     mesh.instantiate();
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
     target->set_mesh(mesh);
-    target->set_position(world(position, 0.09f));
+    if (reusable)
+    {
+        full_ring_meshes[key] = mesh;
+    }
 }
 
 void MeltdownArena::draw_sector(MeshInstance3D *target, meltdown::Vec position, meltdown::Vec direction, float radius, float angle)
 {
+    target->set_position(world(position, 0.06f));
+    target->set_rotation(Vector3(0, std::atan2(direction.x, direction.z), 0));
+    target->set_scale(Vector3(radius, 1, radius));
+    if (sector_meshes.count(angle))
+    {
+        target->set_mesh(sector_meshes.at(angle));
+        return;
+    }
     PackedVector3Array vertices;
-    const float center = std::atan2(direction.x, direction.z);
     const float half = angle * meltdown::pi / 360.0f;
     for (int i = 0; i < 32; ++i)
     {
-        const float a = center - half + 2 * half * i / 32;
-        const float b = center - half + 2 * half * (i + 1) / 32;
+        const float a = -half + 2 * half * i / 32;
+        const float b = -half + 2 * half * (i + 1) / 32;
         vertices.push_back(Vector3());
-        vertices.push_back(Vector3(std::sin(a) * radius, 0, std::cos(a) * radius));
-        vertices.push_back(Vector3(std::sin(b) * radius, 0, std::cos(b) * radius));
+        vertices.push_back(Vector3(std::sin(a), 0, std::cos(a)));
+        vertices.push_back(Vector3(std::sin(b), 0, std::cos(b)));
     }
     Array arrays;
     arrays.resize(Mesh::ARRAY_MAX);
@@ -700,12 +748,14 @@ void MeltdownArena::draw_sector(MeshInstance3D *target, meltdown::Vec position, 
     Ref<ArrayMesh> mesh;
     mesh.instantiate();
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    sector_meshes[angle] = mesh;
     target->set_mesh(mesh);
-    target->set_position(world(position, 0.06f));
 }
 
 void MeltdownArena::draw_warden_volley(MeshInstance3D *target, const meltdown::Enemy &enemy)
 {
+    target->set_scale(Vector3(1, 1, 1));
+    target->set_rotation(Vector3());
     PackedVector3Array vertices;
     const auto &pattern = simulation.current_barrage(enemy);
     const auto &step = pattern.steps[enemy.barrage_step];
@@ -745,6 +795,13 @@ void MeltdownArena::draw_warden_volley(MeshInstance3D *target, const meltdown::E
 
 void MeltdownArena::draw_charge(MeshInstance3D *target, const meltdown::Enemy &enemy)
 {
+    target->set_position(world(enemy.position, 0.06f));
+    target->set_rotation(Vector3(0, std::atan2(enemy.direction.x, enemy.direction.z), 0));
+    if (charge_mesh.is_valid())
+    {
+        target->set_mesh(charge_mesh);
+        return;
+    }
     PackedVector3Array outline;
     for (int i = 0; i <= 16; ++i)
     {
@@ -769,9 +826,8 @@ void MeltdownArena::draw_charge(MeshInstance3D *target, const meltdown::Enemy &e
     Ref<ArrayMesh> mesh;
     mesh.instantiate();
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    charge_mesh = mesh;
     target->set_mesh(mesh);
-    target->set_position(world(enemy.position, 0.06f));
-    target->set_rotation(Vector3(0, std::atan2(enemy.direction.x, enemy.direction.z), 0));
 }
 
 void MeltdownArena::present()
@@ -1237,7 +1293,8 @@ void MeltdownArena::present_hud()
     {
         String fuel = simulation.censer_cooling > 0 ? "COOLING " + String::num(simulation.censer_cooling, 1) + "s" :
             String::num(simulation.censer_heat, 0) + "%";
-        censer_status->set_text("CENSER  " + fuel + "    C  AIR BOOST\nCTRL + RMB  HAUL STONE    AIR RMB  RUNE LEAP");
+        censer_status->set_text("CENSER  " + fuel + "    C  AIR BOOST\n" +
+            (test_collision_boxes.is_empty() ? "CTRL + RMB  HAUL STONE    AIR RMB  RUNE LEAP" : "AIR RMB  RUNE LEAP    R  RESET CATHEDRAL"));
     }
     if (boss_status)
     {
@@ -1343,6 +1400,8 @@ Dictionary MeltdownArena::get_snapshot() const
     Dictionary result;
     result["player"] = world(simulation.player, simulation.player_height);
     result["grappling"] = simulation.pulling;
+    result["static_box_count"] = static_cast<int>(simulation.dungeon.static_boxes.size());
+    result["wire_target"] = Vector3(simulation.wire_anchor[0], simulation.wire_anchor[1], simulation.wire_anchor[2]);
     result["air_anchor"] = simulation.air_anchor;
     result["hauling"] = simulation.hauling;
     result["boosting"] = simulation.boosting;

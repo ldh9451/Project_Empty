@@ -49,7 +49,8 @@ void MeltdownArena::present_dungeon()
         {
             const auto &cell = entry.second.cells[i];
             // Pillars retain their replaceable block scenes and warning animation.
-            if (!cell.solid() || cell.kind == meltdown::VoxelKind::Pillar)
+            if (!cell.solid() || cell.kind == meltdown::VoxelKind::Pillar ||
+                (!test_collision_boxes.is_empty() && cell.kind != meltdown::VoxelKind::Rune))
                 continue;
             const auto p = origin + meltdown::CellPosition{i % n, i / n % n, i / (n * n)};
             const Color color = cell.warning ? Color(1, 0.55, 0.12) :

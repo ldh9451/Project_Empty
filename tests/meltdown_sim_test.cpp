@@ -14,6 +14,7 @@ void check(bool condition, const char *message)
 }
 
 #include "dungeon_grid_test.h"
+#include "cathedral_collision_test.h"
 
 void boss_tests()
 {
@@ -625,6 +626,7 @@ void shrine_chain_tests()
 
 int main()
 {
+    cathedral_collision_tests();
     shrine_chain_tests();
     gun_and_wire_tests();
     boss_tests();

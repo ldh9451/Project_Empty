@@ -54,6 +54,9 @@ namespace godot
         MeshInstance3D *vent_ring = nullptr;
         MeshInstance3D *heat_ring = nullptr;
         MeshInstance3D *heat_ring_background = nullptr;
+        std::map<float, Ref<Mesh>> sector_meshes;
+        std::map<std::pair<float, float>, Ref<Mesh>> full_ring_meshes;
+        Ref<Mesh> charge_mesh;
         MeshInstance3D *heat_core = nullptr;
         Node3D *weapon = nullptr;
         Vector3 weapon_scale;
@@ -135,6 +138,7 @@ namespace godot
         Ref<StandardMaterial3D> vent_ring_material;
         Ref<StandardMaterial3D> heat_ring_material;
         Ref<StandardMaterial3D> steam_material;
+        PackedVector3Array test_collision_boxes;
         bool practice = false;
         bool start_at_boss = false;
         TypedArray<MeltdownBarragePattern> boss_patterns;
@@ -186,6 +190,11 @@ namespace godot
         Dictionary get_snapshot() const;
         void restart();
         void set_training(bool enabled);
+        void set_test_collision_boxes(const PackedVector3Array &value);
+        PackedVector3Array get_test_collision_boxes() const
+        {
+            return test_collision_boxes;
+        }
         void set_boss_patterns(const TypedArray<MeltdownBarragePattern> &value)
         {
             boss_patterns = value;

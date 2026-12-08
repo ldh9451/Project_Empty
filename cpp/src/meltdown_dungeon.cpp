@@ -102,7 +102,7 @@ namespace meltdown
     void Simulation::advance_relics(float delta)
     {
         const bool over_trial = player.x >= 2 && player.x < 5 && player.z >= -9 && player.z < -6;
-        if (!trial_open && trial_timer == 0 && over_trial && player_height < 0.12f)
+        if (dungeon.static_boxes.empty() && !trial_open && trial_timer == 0 && over_trial && player_height < 0.12f)
         {
             set_trial_floor(true, true);
             trial_timer = 0.55f;
@@ -155,6 +155,7 @@ namespace meltdown
         dungeon.set(cell, {VoxelKind::Rune});
         wire_anchor = center;
         wire_cell = cell;
+        wire_static_box = -1;
         air_anchor = pulling = anchor_spent = true;
         recoil_direction = aim;
         jump_speed = 0;

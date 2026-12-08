@@ -50,10 +50,16 @@ namespace meltdown
         unsigned revision = 1;
     };
 
+    struct StaticBox
+    {
+        std::array<float, 3> low, high;
+    };
+
     struct GridHit
     {
         float fraction = 2;
         CellPosition cell;
+        int static_box = -1;
     };
 
     class DungeonGrid
@@ -62,6 +68,7 @@ namespace meltdown
 
     public:
         std::map<CellPosition, DungeonChunk> chunks;
+        std::vector<StaticBox> static_boxes;
         static const std::array<CellPosition, 6> neighbors;
         static int floor_div(int value);
         static CellPosition chunk_of(CellPosition p);

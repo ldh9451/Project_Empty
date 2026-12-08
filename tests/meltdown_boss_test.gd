@@ -36,6 +36,10 @@ func run() -> void:
             break
         if not saw_slam and hud.text.contains("SLAM"):
             saw_slam = true
+            var tell: MeshInstance3D = game.get_node("WardenTelegraph")
+            var vertices: PackedVector3Array = tell.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+            var edge := tell.global_transform.basis * vertices[1]
+            check(is_equal_approx(edge.length(), 3.4), "Slam telegraph matches the 3.4m world-space hit radius")
             await capture("slam")
         drive(state, 0)
         await process_frame
