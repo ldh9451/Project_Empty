@@ -351,6 +351,7 @@ void MeltdownArena::_ready()
         surface->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
         trail.mesh = box(this, {}, Vector3(0.65, 1.1, 0.65), surface);
     }
+    default_trail = trails.front().mesh->get_mesh();
     swing_audio = memnew(AudioStreamPlayer);
     hit_audio = memnew(AudioStreamPlayer);
     add_child(swing_audio);
@@ -681,6 +682,10 @@ void MeltdownArena::_physics_process(double delta)
     const float old_elapsed = simulation.elapsed;
     const bool was_boss_room = simulation.in_boss_room();
     simulation.tick(static_cast<float>(delta), command);
+    if (animated_runner && command.fire && simulation.attack.id != 0 && simulation.attack.id != old_attack)
+    {
+        player_skin->call("fire_pulse");
+    }
     if (simulation.in_boss_room() != was_boss_room)
     {
         refresh_room();
@@ -1078,7 +1083,8 @@ void MeltdownArena::present_player()
         weapon->set_scale(weapon_scale * (overdrive ? 1.4f : 1.0f));
     }
     heat_core->set_visible(overdrive);
-    heat_core->set_scale(Vector3(1, 1 + 0.15f * std::sin(simulation.elapsed * 12), 1));
+    const float core_pulse = 1 + 0.15f * std::sin(simulation.elapsed * 12);
+    heat_core->set_scale(animated_runner ? Vector3(0.41, 0.12f * core_pulse, 0.45) : Vector3(1, core_pulse, 1));
     heat_ring->set_visible(overdrive || cooling);
     heat_ring_background->set_visible(overdrive || cooling);
     if (overdrive || cooling)
@@ -1106,8 +1112,17 @@ void MeltdownArena::present_player()
         }
     }
     steam_material->set_albedo(ignition ? Color(1, 0.85, 0.45, steam_left) : Color(0.65, 0.95, 1, steam_left));
-    player_body->set_material_override(simulation.hurt_left > 0 && static_cast<int>(simulation.hurt_left * 30) % 2 ? white :
-        simulation.dash_left > 0 ? white : player_material);
+    const bool hurt = simulation.hurt_left > 0 && static_cast<int>(simulation.hurt_left * 30) % 2;
+    if (animated_runner)
+    {
+        player_skin->call("pose_runner", simulation.elapsed, simulation.dash_left > 0, taut,
+            simulation.boosting, simulation.censer_cooling > 0, simulation.attack.pending,
+            simulation.slash.life, current_color, overdrive, hurt, orbit_pitch);
+    }
+    if (player_body)
+    {
+        player_body->set_material_override(hurt || simulation.dash_left > 0 ? white : player_material);
+    }
 }
 
 void MeltdownArena::set_actor_visual(int slot, const Ref<PackedScene> &scene)
@@ -1149,8 +1164,16 @@ void MeltdownArena::create_player_skin()
         player_skin->queue_free();
     }
     player_skin = create_actor_skin(player_slot, player);
+    animated_runner = player_skin->has_method("pose_runner") && player_skin->has_method("fire_pulse");
+    auto *profile = Object::cast_to<MeshInstance3D>(player_skin->get_node_or_null("Rig/TrailProfile"));
+    for (auto &trail : trails)
+    {
+        trail.mesh->set_mesh(profile ? profile->get_mesh() : default_trail);
+    }
+    heat_core->set_position(Vector3(0, animated_runner ? 1.78f : 1.3f, 0));
+    heat_core->set_rotation(Vector3(0, 0, animated_runner ? Math::TAU / 8 : 0));
     player_body = Object::cast_to<MeshInstance3D>(player_skin->get_node_or_null("FeedbackMesh"));
-    if (!player_body)
+    if (!player_body && !animated_runner)
     {
         // Plain imported models keep their materials; a small indicator carries heat and hit flashes.
         player_body = box(player_skin, Vector3(0, 1.45f, 0), Vector3(0.24f, 0.12f, 0.24f), player_material);
@@ -1173,7 +1196,19 @@ void MeltdownArena::present_enemies()
             {
                 return enemy.id == it->first;
             });
-        if (!alive)
+        auto &visual = it->second;
+        if (!alive && simulation.won && visual.animated_warden && visual.animated_warden->has_method("play_defeat"))
+        {
+            // Retain the visual until restart. It no longer has a simulation entity.
+            if (!visual.defeated)
+            {
+                visual.warning->hide();
+                visual.animated_warden->call("play_defeat");
+                visual.defeated = true;
+            }
+            ++it;
+        }
+        else if (!alive)
         {
             it->second.root->queue_free();
             it->second.warning->queue_free();
@@ -1210,6 +1245,12 @@ void MeltdownArena::present_enemies()
             if (enemy.kind == meltdown::warden_kind)
             {
                 visual.warning->set_name("WardenTelegraph");
+                if (skin->has_method("pose_warden"))
+                {
+                    visual.animated_warden = skin;
+                    if (boss_status)
+                        visual.health->hide();
+                }
             }
             add_child(visual.warning);
             visual.warning->set_material_override(warning_material);
@@ -1221,8 +1262,17 @@ void MeltdownArena::present_enemies()
             const float lift = 1.0f - enemy.timer / meltdown::warden_slam_windup;
             visual.root->set_position(world(enemy.position, 0.65f * lift));
         }
-        visual.root->set_rotation(Vector3(0, std::atan2(-enemy.direction.x, -enemy.direction.z), 0));
+        const auto facing = visual.animated_warden && !enemy.warning ?
+            (simulation.player - enemy.position).normalized() : enemy.direction;
+        visual.root->set_rotation(Vector3(0, std::atan2(-facing.x, -facing.z), 0));
         const float hp_ratio = enemy.hp / enemy.max_hp;
+        if (visual.animated_warden)
+        {
+            const bool slam = enemy.warning && enemy.slam;
+            const float lift = slam ? 1.0f - enemy.timer / meltdown::warden_slam_windup : 0.0f;
+            visual.animated_warden->call("pose_warden", simulation.elapsed, enemy.warning, slam,
+                lift, enemy.barrage_step, enemy.flash, hp_ratio, enemy.barrage_muzzle_height);
+        }
         visual.health->set_scale(Vector3(std::max(0.001f, hp_ratio), 1, 1));
         const Ref<StandardMaterial3D> flash = enemy.flash > 0 ? white : enemy.warning ? pink : Ref<StandardMaterial3D>();
         if (visual.body)
@@ -1404,6 +1454,10 @@ void MeltdownArena::present_hud()
                 caption += "   " + String::num(warden.timer, 1) + "s";
             }
             boss_status->set_text(caption);
+            if (boss_status->has_method("set_vitality"))
+            {
+                boss_status->call("set_vitality", warden.hp / warden.max_hp, warden.warning);
+            }
         }
     }
     const bool overdrive = simulation.heat.mode == meltdown::HeatMode::Overdrive;

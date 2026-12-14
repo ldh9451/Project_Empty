@@ -1,6 +1,7 @@
-[gd_scene load_steps=56 format=3]
+[gd_scene load_steps=57 format=3]
 
 [ext_resource type="GDExtension" path="res://bin/project_h.gdextension" id="1_extension"]
+[ext_resource type="Script" path="res://resources/meltdown/characters/bosses/kiln_warden/warden_bar.gd" id="warden_bar"]
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/aimed_fan.tres" id="aimed_fan"]
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/alternating_ports.tres" id="alternating_ports"]
 [ext_resource type="MeltdownBarragePattern" path="res://resources/meltdown/combat/barrages/broken_ring.tres" id="broken_ring"]
@@ -152,17 +153,19 @@ mesh = ExtResource("Orb")
 [node name="PalaceCourtyard" parent="." instance=ExtResource("courtyard")]
 
 [node name="Boss" type="Label" parent="HUD"]
+script = ExtResource("warden_bar")
 visible = false
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -185.0
-offset_right = 185.0
-offset_top = 16.0
+offset_left = -202.0
+offset_right = 202.0
+offset_top = 9.0
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(1, 0.78, 0.49, 1)
+theme_override_colors/font_color = Color(1, 0.92, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0.12, 0.06, 0.09, 1)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 23
+theme_override_constants/line_spacing = 17
+theme_override_font_sizes/font_size = 18
 mouse_filter = 2
 
 [node name="Aim" type="Label" parent="HUD"]

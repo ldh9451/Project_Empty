@@ -1,6 +1,6 @@
 # MELTDOWN — 기술 설계
 
-- 버전: v0.12.0 / 2026-12-09
+- 버전: v0.13.0 / 2026-12-14
 - 상태: 기존 빌드 조사, 순수 C++ 전투 및 Godot 연결 구현, Windows Debug/Release DLL 빌드와 Debug 실행 검증.
 - 참조: [GAME_DESIGN.md](GAME_DESIGN.md), [COMBAT_DESIGN.md](COMBAT_DESIGN.md), [ROADMAP.md](ROADMAP.md)
 
@@ -185,11 +185,13 @@ v0.2.2에서 작은 복셀 샘플 생성기/시각 스크립트/셰이더/씬 6�
 - 고정 지형 형상은 1m 큐브의 노출 면이다. 재질·텍스처 교체가 점유나 HP를 바꾸지 않는다. 임의 모양의 고정 메시로 바꾸려면 노출 면 생성 계약을 별도로 확장해야 한다.
 - 기둥과 떨어진 벽 조각은 기존 `pillar_block_visual` PackedScene을 공유하며 중심 피벗/1m 외형을 따른다. 기본/대체 씬 모두 1m로 갱신했다. 교체 가능한 효과음 속성은 유지한다.
 
-### HD-2D 렌더링과 외형 교체 (v0.7.0)
+### 셀 셰이딩과 외형 교체 (v0.13.0)
 
 - `dungeon_stone.gdshader`: 노출된 `floor_color`, `wall_color`, `ink_color`, `texture_strength`로 팔레트/무늬를 조정한다. 기둥은 `terrain_palette=false`와 상태별 `tint`를 사용한다. 로컬 좌표에 고정된 얼룩/긁힘은 낙하 블록과 같이 움직이며 시간 노이즈나 추가 형상을 생성하지 않는다.
 - 바닥 석판은 표면 좌표를 1/16m 단위로 샘플링한다. 궁문의 등불과 보스방 성화는 청회색 석재 위의 방향 표식이다. `foundry_sky.gdshader`는 달과 여러 겹의 산등성이를 그린다.
-- 플레이어 씬의 `Runner`는 Y축을 세운 채 카메라를 향한다. `runner_card.gdshader`는 캐릭터 전방과 카메라 방향을 비교해 `kiln_runner.svg`의 뒤·옆·앞 그림(각 28×36)을 고른다. 좌우 측면은 반전으로 구분한다. 열·피격 표시는 작은 `FeedbackMesh`, 휘두르기는 기존 `WeaponPivot`이 담당한다.
+- `resources/meltdown/characters/`의 두 GLB는 관절 역할을 하는 노드와 메시를 포함한다. 동작은 게임 상태에 맞춰 스크립트에서 계산한다. Blender에서 모델을 수정할 때는 각 씬의 `Rig` 아래 노드 이름·계층과 회전 중심을 유지한다. `lacquer_rig.gd`가 개체마다 재질을 따로 만들며 `lacquer.gdshader`는 정점 색을 바탕색으로, 셰이더의 `UV.x`를 금속 마스크로, `1 - UV.y`를 발광 마스크로 읽는다.
+- `player/player.tscn`은 `moon_runner.glb`를 사용한다. `MeltdownArena`는 `pose_runner`와 `fire_pulse`가 모두 있으면 이동·사슬·추진·가열·공격 상태를 전달한다. `moon_runner.gd`는 시뮬레이션 시간과 이동 거리로 자세를 계산한다. 숨긴 `Rig/TrailProfile`의 메시를 오버드라이브 잔상에 재사용한다. 두 메서드가 없는 외형은 기존 `FeedbackMesh` 또는 작은 표시기로 열과 피격을 보여 준다.
+- `bosses/kiln_warden/kiln_warden.tscn`은 `sun_warden.glb`를 사용한다. 전조가 시작되면 시뮬레이션이 지정한 방향을 따르고 `pose_warden`이 발사 단계·내려찍기 진행도·체력에 맞춰 탈과 팔, 노심, 고리를 움직인다. 승리 시 보스 판정은 즉시 종료되고 `play_defeat`가 남은 외형을 한 번만 소멸시킨다. `warden_bar.gd`는 상단 체력바를 그린다. 외형은 충돌·피해·탄막 타이밍을 결정하지 않는다.
 - 카메라의 `InkOutline`은 불투명 장면의 색과 깊이를 같은 픽셀 격자에서 읽는다. 기본 전투 씬의 `pixel_height=0`은 화면 픽셀 단위로 샘플링한다. `400`으로 설정하면 1280×800 화면에서 한 칸이 2×2px이다. 기본 씬은 1.75픽셀 이웃과 비교하고 기본 깊이 임계값 0.12m를 거리에 따라 늘린다. Forward+에서는 화면의 법선 차이로 꺾이는 면의 경계도 그린다. 11~42m 구간의 원경은 안개색을 섞는다. 윤곽 패스 이후 반투명 전투 효과와 HUD를 그린다.
 - 석재 `dungeon_stone.gdshader`, 궁문의 `cel_surface.gdshader`, 기와 `palace_roof.gdshader`는 `cel_light.gdshaderinc`의 세 단계 방향광과 푸른 그림자 색을 공유한다. 노심실의 점광원은 거리 감쇠를 적용한다. 궁문의 단청 팔레트는 `palace_gate.tscn`, 하늘색은 `foundry_sky.gdshader`, 안개와 윤곽은 `scenes/meltdown.tscn`의 `Ink_material`에서 조정한다.
 - `render_priority=-128`인 이 패스 뒤에 반투명 전조·기술 효과와 Canvas HUD를 그린다. `width_pixels=0`으로 윤곽만 끌 수 있다. `tests/meltdown_render_test.gd`는 GPU에서 같은 정지 장면의 윤곽과 격자를 각각 바꿔 비교하고 체력바 픽셀 및 시뮬레이션 상태를 검사한다.
@@ -313,6 +315,8 @@ sequence의 동시 탄 수는 현재 단계의 기준 각도 수 × 갈래 수�
 - 엔진 또는 테스트 환경 부족 시 실행하지 못한 항목과 재현 절차를 명시.
 
 ## 9. 변경 이력
+
+- v0.13.0 / 2026-12-14 — 플레이어와 보스 GLB의 관절, 재질, 전투 상태 연동과 대체 외형 처리 방식을 기록했다.
 
 - v0.12.0 / 2026-12-09: 공용 JSON의 밀도·크기 규칙과 C++ 발사 데이터 변환을 문서화했다.
 

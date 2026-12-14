@@ -7,8 +7,10 @@
 | 편집하려는 대상 | 위치 |
 |---|---|
 | 마당의 궁문 위치, 보스방 장식 | [마당 배치 씬](meltdown/maps/palace_courtyard/palace_courtyard.tscn), [보스방 장식 씬](meltdown/maps/kiln_chamber/kiln_chamber.tscn) |
-| 플레이어 외형과 동작 | [characters/player/](meltdown/characters/player/)의 `player.tscn`, `visuals/`, `animations/`. 현재 방향별 정지 그림은 `visuals/`에 있고 동작 클립은 추후 `animations/`에 추가합니다. |
-| 일반 적·보스 | [characters/enemies/](meltdown/characters/enemies/), [characters/bosses/](meltdown/characters/bosses/) 아래 개체별 폴더. 전용 애니메이션도 해당 개체 아래에 둡니다. |
+| 플레이어 외형과 동작 | [characters/player/](meltdown/characters/player/)의 `player.tscn`, `moon_runner.glb`, `moon_runner.gd`. 기존 픽셀 그림은 `visuals/`에 남겨 두었습니다. |
+| 보스 외형과 동작 | [노심실 도깨비](meltdown/characters/bosses/kiln_warden/)의 `kiln_warden.tscn`, `sun_warden.glb`, `sun_warden.gd`. 체력바는 `warden_bar.gd`에서 그립니다. |
+| 플레이어·보스 공용 재질 | [characters/](meltdown/characters/)의 `lacquer.gdshader`, `lacquer_rig.gd`. GLB의 정점 색과 UV를 사용합니다. |
+| 일반 적 | [characters/enemies/](meltdown/characters/enemies/) 아래 개체별 폴더 |
 | 여러 맵에 배치하는 물건 | [objects/](meltdown/objects/) 아래 건축물 `architecture/`, 파괴물 `destructibles/`, 함정 `traps/`, 일반 물체·연습 표적 `props/` |
 | 적과 플레이어가 함께 쓰는 포신·방패 | [equipment/](meltdown/equipment/) |
 | 사슬 고리·향로 불꽃·도깨비불 외형 | [effects/](meltdown/effects/) 아래 `chain/`, `censer/`, `spirit_bolt/` |

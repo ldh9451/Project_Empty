@@ -61,6 +61,7 @@ namespace godot
         Node3D *weapon = nullptr;
         Vector3 weapon_scale;
         Node3D *player_skin = nullptr;
+        bool animated_runner = false;
         // Slots 0..4 match the simulation's enemy kinds, slot 5 is the player.
         static constexpr int player_slot = 5;
         static constexpr int warden_slot = 6;
@@ -75,6 +76,7 @@ namespace godot
             float life = 0;
         };
         std::array<Trail, 6> trails;
+        Ref<Mesh> default_trail;
         float trail_clock = 0;
         float steam_left = 0;
         float heat_spent_left = 0;
@@ -84,6 +86,8 @@ namespace godot
         struct EnemyVisual
         {
             Node3D *root = nullptr;
+            Node3D *animated_warden = nullptr;
+            bool defeated = false;
             MeshInstance3D *body = nullptr;
             Ref<Material> rest_material;
             MeshInstance3D *health = nullptr;

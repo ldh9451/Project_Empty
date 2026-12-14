@@ -20,6 +20,9 @@ func run() -> void:
     check(state.wave == 5 and state.enemies.size() == 1 and state.enemies[0].hp == 260,
         "Standalone room starts the campaign boss at full health")
     var hud: Label = game.get_node("HUD/Boss")
+    var furnace: Node3D = game.find_child("Furnace", true, false)
+    check(furnace != null and (-furnace.global_basis.z).dot(state.player - furnace.global_position) > 0.0,
+        "Warden faces the player before locking the first barrage")
     check(game.get_node("Kiln").visible and hud.visible and hud.text.contains("KILN WARDEN"),
         "Furnace scenery and boss health are visible")
     await capture("arrival")
@@ -46,6 +49,9 @@ func run() -> void:
     release_controls()
     check(saw_slam and state.finished and state.won and not hud.visible,
         "Player approaches, fights through the close-range pattern and clears the room")
+    check(not game.get_node("WardenTelegraph").visible, "Defeat immediately clears the attack preview")
+    await create_timer(1.1).timeout
+    check(is_instance_valid(furnace) and not furnace.is_visible_in_tree(), "The Warden burns away on victory")
     game.restart()
     check(game.get_snapshot().enemies[0].hp == 260 and hud.visible, "Standalone retry restores the Warden")
     Mouse.aim_reticle(game, Vector3(5.5, 1, 4.5))

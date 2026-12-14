@@ -52,7 +52,8 @@ func run() -> void:
     for index in SLOTS.size():
         check(game.get(SLOTS[index]) == DEFAULT_SCENES[index], "Default scene assigned: " + SLOTS[index])
     await process_frame
-    var baseline := []
+    var campaign := []
+    var boss := []
     var coverage := {}
     for variant in 2:
         if variant == 1:
@@ -64,32 +65,40 @@ func run() -> void:
         if variant == 1:
             check(game.get_node("Player/VisualRoot").get_meta("slot") == "player_visual", "Player model replaced")
             verify_slots(game.get_snapshot())
-        game.set_training(false)
-        var last_wave := 0
-        for frame in 6000:
-            var state: Dictionary = game.get_snapshot()
-            if variant == 0:
-                baseline.append(hash(state))
-            elif frame >= baseline.size() or hash(state) != baseline[frame]:
-                check(false, "Simulation diverged on frame %d" % frame)
-                break
-            if state.wave != last_wave:
-                if variant == 1:
-                    verify_slots(state)
-                    for enemy in state.enemies:
-                        coverage[enemy.kind] = true
-                last_wave = state.wave
-            if state.finished:
-                if variant == 1:
-                    check(frame + 1 == baseline.size(), "Both replays finish together")
-                break
-            drive(state, 0)
-            await process_frame
-        check(game.get_snapshot().finished, "Replay reaches the result screen")
-        release_controls()
-        await process_frame
+        # The campaign pilot may die before wave five. Always compare the boss room too.
+        game.start_at_boss = false
+        await replay(campaign, variant == 1, coverage)
+        game.start_at_boss = true
+        await replay(boss, variant == 1, coverage)
+        check(game.get_snapshot().won, "Standalone replay clears the Warden with both skins")
     check(coverage.size() == 5, "Four ordinary enemies and the Warden all used replacement visuals")
     game.queue_free()
     await process_frame
-    print("MELTDOWN_ACTOR_VISUAL_TEST: %d failures / %d reference frames" % [failures, baseline.size()])
+    print("MELTDOWN_ACTOR_VISUAL_TEST: %d failures / %d campaign + %d boss frames" % [
+        failures, campaign.size(), boss.size()])
     quit(0 if failures == 0 else 1)
+
+func replay(baseline: Array, replaced: bool, coverage: Dictionary) -> void:
+    game.set_training(false)
+    var last_wave := 0
+    for frame in 6000:
+        var state: Dictionary = game.get_snapshot()
+        if not replaced:
+            baseline.append(hash(state))
+        elif frame >= baseline.size() or hash(state) != baseline[frame]:
+            check(false, "Simulation diverged on frame %d" % frame)
+            break
+        if replaced and state.wave != last_wave:
+            verify_slots(state)
+            for enemy in state.enemies:
+                coverage[enemy.kind] = true
+            last_wave = state.wave
+        if state.finished:
+            if replaced:
+                check(frame + 1 == baseline.size(), "Both replays finish together")
+            break
+        drive(state, 0)
+        await process_frame
+    check(game.get_snapshot().finished, "Replay reaches the result screen")
+    release_controls()
+    await process_frame
