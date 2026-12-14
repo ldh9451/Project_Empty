@@ -152,6 +152,7 @@ namespace godot
         Node3D *boundary = nullptr;
         Node3D *kiln = nullptr;
         Label *boss_status = nullptr;
+        String boss_title;
         void refresh_room();
         bool paused = false;
     bool resume_on_focus_in = false;

@@ -48,6 +48,8 @@ func run() -> void:
     await tap_gear_action("md_pickup")
     check(game.get_node("Player/Loadout/Cannon").visible and game.get_snapshot().gear_charges == 3,
         "Taking the barrel equips its mesh and three shots")
+    check(not game.get_node("Player/VisualRoot").find_child("Aegis", true, false).visible,
+        "Knight stows the decorative buckler while carrying gear")
     await tap_gear_action("md_use_gear")
     check(game.get_snapshot().gear_charges == 2 and game.get_snapshot().projectiles > 0,
         "Using the barrel fires a shot")
@@ -62,6 +64,8 @@ func run() -> void:
     await capture("gear-guard")
     game.restart()
     check(game.get_snapshot().gear == 0 and game.get_snapshot().gear_drops == 4, "Restart restores practice loadout")
+    check(game.get_node("Player/VisualRoot").find_child("Aegis", true, false).visible,
+        "Knight restores the buckler with an empty hand")
     await charge_heat(40)
     Input.action_press("md_vent")
     await process_frame
@@ -94,6 +98,8 @@ func run() -> void:
     check(game.get_node("HeatTimer").position.distance_to(game.get_snapshot().player) < 0.11,
         "Timer ring follows moving player")
     await capture("overdrive")
+    var wing: Node3D = game.get_node("Player/VisualRoot").find_child("PinionL", true, false)
+    check(wing.visible and wing.scale.x > 0.95, "Mantle fully unfolds in overdrive")
     for frame in 310:
         await process_frame
     check(game.get_snapshot().heat_mode == 2 and not game.get_node("Player/OverdriveCore").visible,
@@ -101,6 +107,7 @@ func run() -> void:
     check(game.get_node("HeatTimer").visible and game.get_node("HUD/Skills").text.contains("COOLING"),
         "Cooling is distinct and timed")
     await capture("cooling")
+    check(not wing.visible, "Mantle retracts during cooling")
     game.restart()
     check(not game.get_node("HeatTimer").visible and not game.get_node("VentShockwave").visible,
         "Restart clears skill effects")

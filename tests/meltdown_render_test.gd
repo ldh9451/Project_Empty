@@ -39,18 +39,28 @@ func run() -> void:
     var hud_changed := 0
     var grid_changed := 0
     var grid_hud_changed := 0
+    # Read the actual fill bounds after canvas scaling, inset to exclude antialiased edges.
+    var health: ProgressBar = game.get_node("HUD/Health")
+    var to_pixels := root.get_final_transform() * health.get_global_transform_with_canvas()
+    var hud_region := Rect2i(to_pixels * Rect2(Vector2.ZERO, health.size).grow(-2.0))
+    check(hud_region.has_area() and Rect2i(Vector2i.ZERO, ink.get_size()).encloses(hud_region),
+        "Health bar sample is inside the screenshot")
+    var fill := health.get_theme_stylebox("fill") as StyleBoxFlat
+    var sample := ink.get_pixelv(hud_region.get_center())
+    check(absf(sample.g - fill.bg_color.g) < 0.025 and absf(sample.r - fill.bg_color.r) < 0.025
+        and absf(sample.b - fill.bg_color.b) < 0.025, "HUD sample contains the health fill")
     for y in ink.get_height():
         for x in ink.get_width():
             var a := plain.get_pixel(x, y)
             var b := ink.get_pixel(x, y)
             if b != coarse.get_pixel(x, y):
                 grid_changed += 1
-                if Rect2i(30, 124, 196, 7).has_point(Vector2i(x, y)):
+                if hud_region.has_point(Vector2i(x, y)):
                     grid_hud_changed += 1
             var difference := maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b)))
             if difference > 0.02:
                 changed += 1
-                if Rect2i(30, 124, 196, 7).has_point(Vector2i(x, y)):
+                if hud_region.has_point(Vector2i(x, y)):
                     hud_changed += 1
     check(changed > 500 and changed < ink.get_width() * ink.get_height() / 10,
         "Outline affects a limited set of silhouette pixels")

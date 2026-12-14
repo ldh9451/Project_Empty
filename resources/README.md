@@ -7,8 +7,9 @@
 | 편집하려는 대상 | 위치 |
 |---|---|
 | 마당의 궁문 위치, 보스방 장식 | [마당 배치 씬](meltdown/maps/palace_courtyard/palace_courtyard.tscn), [보스방 장식 씬](meltdown/maps/kiln_chamber/kiln_chamber.tscn) |
-| 플레이어 외형과 동작 | [characters/player/](meltdown/characters/player/)의 `player.tscn`, `moon_runner.glb`, `moon_runner.gd`. 기존 픽셀 그림은 `visuals/`에 남겨 두었습니다. |
-| 보스 외형과 동작 | [노심실 도깨비](meltdown/characters/bosses/kiln_warden/)의 `kiln_warden.tscn`, `sun_warden.glb`, `sun_warden.gd`. 체력바는 `warden_bar.gd`에서 그립니다. |
+| 기본 플레이어 | [마법기사](meltdown/characters/player/astral_knight/)의 `player.tscn`, `astral_knight.glb`, `astral_knight.gd` |
+| 기본 보스 | [고룡 닉사라](meltdown/characters/bosses/astral_drake/)의 `kiln_warden.tscn`, `nyxara.glb`, `nyxara.gd`. 씬 루트의 `boss_title`로 이름을 지정합니다. |
+| 이전 조합 | [퇴마사](meltdown/characters/player/player.tscn)와 [도깨비](meltdown/characters/bosses/kiln_warden/kiln_warden.tscn)는 [비교 씬](../scenes/moonfire_boss.tscn)에서 실행합니다. 두 조합의 체력바는 [warden_bar.gd](meltdown/characters/bosses/kiln_warden/warden_bar.gd)에서 그립니다. |
 | 플레이어·보스 공용 재질 | [characters/](meltdown/characters/)의 `lacquer.gdshader`, `lacquer_rig.gd`. GLB의 정점 색과 UV를 사용합니다. |
 | 일반 적 | [characters/enemies/](meltdown/characters/enemies/) 아래 개체별 폴더 |
 | 여러 맵에 배치하는 물건 | [objects/](meltdown/objects/) 아래 건축물 `architecture/`, 파괴물 `destructibles/`, 함정 `traps/`, 일반 물체·연습 표적 `props/` |

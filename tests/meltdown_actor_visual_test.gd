@@ -8,8 +8,8 @@ const DEFAULT_SCENES := [
     preload("res://resources/meltdown/characters/enemies/blast_node/blast_node.tscn"),
     preload("res://resources/meltdown/characters/enemies/forge_gunner/forge_gunner.tscn"),
     preload("res://resources/meltdown/characters/enemies/molten_brute/molten_brute.tscn"),
-    preload("res://resources/meltdown/characters/bosses/kiln_warden/kiln_warden.tscn"),
-    preload("res://resources/meltdown/characters/player/player.tscn")
+    preload("res://resources/meltdown/characters/bosses/astral_drake/kiln_warden.tscn"),
+    preload("res://resources/meltdown/characters/player/astral_knight/player.tscn")
 ]
 
 func check(condition: bool, message: String) -> void:

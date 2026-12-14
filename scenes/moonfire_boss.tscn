@@ -1,0 +1,9 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/kiln_boss.tscn" id="arena"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/player/player.tscn" id="runner"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/bosses/kiln_warden/kiln_warden.tscn" id="warden"]
+
+[node name="MoonfireBoss" instance=ExtResource("arena")]
+player_visual = ExtResource("runner")
+kiln_warden_visual = ExtResource("warden")

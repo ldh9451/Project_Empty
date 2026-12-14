@@ -1245,6 +1245,7 @@ void MeltdownArena::present_enemies()
             if (enemy.kind == meltdown::warden_kind)
             {
                 visual.warning->set_name("WardenTelegraph");
+                boss_title = skin->get_meta("boss_title", "DOKKAEBI / KILN WARDEN");
                 if (skin->has_method("pose_warden"))
                 {
                     visual.animated_warden = skin;
@@ -1434,7 +1435,7 @@ void MeltdownArena::present_hud()
         if (active)
         {
             const auto &warden = simulation.enemies.front();
-            String caption = "DOKKAEBI / KILN WARDEN    " + String::num(warden.hp, 0) + " / " + String::num(warden.max_hp, 0);
+            String caption = boss_title + "    " + String::num(warden.hp, 0) + " / " + String::num(warden.max_hp, 0);
             if (warden.warning && warden.slam)
             {
                 caption += "\nGROUND SLAM   /   JUMP";

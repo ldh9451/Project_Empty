@@ -1,6 +1,6 @@
 # MELTDOWN — 기술 설계
 
-- 버전: v0.13.0 / 2026-12-14
+- 버전: v0.14.0 / 2026-12-14
 - 상태: 기존 빌드 조사, 순수 C++ 전투 및 Godot 연결 구현, Windows Debug/Release DLL 빌드와 Debug 실행 검증.
 - 참조: [GAME_DESIGN.md](GAME_DESIGN.md), [COMBAT_DESIGN.md](COMBAT_DESIGN.md), [ROADMAP.md](ROADMAP.md)
 
@@ -185,11 +185,13 @@ v0.2.2에서 작은 복셀 샘플 생성기/시각 스크립트/셰이더/씬 6�
 - 고정 지형 형상은 1m 큐브의 노출 면이다. 재질·텍스처 교체가 점유나 HP를 바꾸지 않는다. 임의 모양의 고정 메시로 바꾸려면 노출 면 생성 계약을 별도로 확장해야 한다.
 - 기둥과 떨어진 벽 조각은 기존 `pillar_block_visual` PackedScene을 공유하며 중심 피벗/1m 외형을 따른다. 기본/대체 씬 모두 1m로 갱신했다. 교체 가능한 효과음 속성은 유지한다.
 
-### 셀 셰이딩과 외형 교체 (v0.13.0)
+### 셀 셰이딩과 외형 교체 (v0.14.0)
 
 - `dungeon_stone.gdshader`: 노출된 `floor_color`, `wall_color`, `ink_color`, `texture_strength`로 팔레트/무늬를 조정한다. 기둥은 `terrain_palette=false`와 상태별 `tint`를 사용한다. 로컬 좌표에 고정된 얼룩/긁힘은 낙하 블록과 같이 움직이며 시간 노이즈나 추가 형상을 생성하지 않는다.
 - 바닥 석판은 표면 좌표를 1/16m 단위로 샘플링한다. 궁문의 등불과 보스방 성화는 청회색 석재 위의 방향 표식이다. `foundry_sky.gdshader`는 달과 여러 겹의 산등성이를 그린다.
-- `resources/meltdown/characters/`의 두 GLB는 관절 역할을 하는 노드와 메시를 포함한다. 동작은 게임 상태에 맞춰 스크립트에서 계산한다. Blender에서 모델을 수정할 때는 각 씬의 `Rig` 아래 노드 이름·계층과 회전 중심을 유지한다. `lacquer_rig.gd`가 개체마다 재질을 따로 만들며 `lacquer.gdshader`는 정점 색을 바탕색으로, 셰이더의 `UV.x`를 금속 마스크로, `1 - UV.y`를 발광 마스크로 읽는다.
+- `resources/meltdown/characters/`의 GLB에는 관절 역할을 하는 노드와 메시가 있다. 동작은 게임 상태에 맞춰 스크립트에서 계산한다. Blender에서 모델을 수정할 때는 각 씬의 `Rig` 아래 노드 이름·계층과 회전 중심을 유지한다. `lacquer_rig.gd`가 개체마다 재질을 따로 만들며 `lacquer.gdshader`는 정점 색을 바탕색으로, 셰이더의 `UV.x`를 금속 마스크로, `1 - UV.y`를 발광 마스크로 읽는다.
+- `scenes/meltdown.tscn`은 `player_visual`에 `player/astral_knight/player.tscn`, `kiln_warden_visual`에 `bosses/astral_drake/kiln_warden.tscn`을 지정한다. `astral_knight.gd`는 추진·과열 시 망토의 날개를 펴고 `Loadout`에 표시된 장비가 있으면 장식 방패를 숨긴다. `nyxara.gd`는 탄막 충전·발사와 내려찍기 진행도에 따라 턱, 앞발, 날개를 움직인다. 보스 외형 루트의 `boss_title` 메타데이터를 생성 시 읽어 HUD에 표시한다.
+- `scenes/moonfire_boss.tscn`은 같은 보스전을 상속하고 두 외형만 아래 조합으로 바꾼다. `boss_title`이 없으면 기존 도깨비 이름을 사용한다.
 - `player/player.tscn`은 `moon_runner.glb`를 사용한다. `MeltdownArena`는 `pose_runner`와 `fire_pulse`가 모두 있으면 이동·사슬·추진·가열·공격 상태를 전달한다. `moon_runner.gd`는 시뮬레이션 시간과 이동 거리로 자세를 계산한다. 숨긴 `Rig/TrailProfile`의 메시를 오버드라이브 잔상에 재사용한다. 두 메서드가 없는 외형은 기존 `FeedbackMesh` 또는 작은 표시기로 열과 피격을 보여 준다.
 - `bosses/kiln_warden/kiln_warden.tscn`은 `sun_warden.glb`를 사용한다. 전조가 시작되면 시뮬레이션이 지정한 방향을 따르고 `pose_warden`이 발사 단계·내려찍기 진행도·체력에 맞춰 탈과 팔, 노심, 고리를 움직인다. 승리 시 보스 판정은 즉시 종료되고 `play_defeat`가 남은 외형을 한 번만 소멸시킨다. `warden_bar.gd`는 상단 체력바를 그린다. 외형은 충돌·피해·탄막 타이밍을 결정하지 않는다.
 - 카메라의 `InkOutline`은 불투명 장면의 색과 깊이를 같은 픽셀 격자에서 읽는다. 기본 전투 씬의 `pixel_height=0`은 화면 픽셀 단위로 샘플링한다. `400`으로 설정하면 1280×800 화면에서 한 칸이 2×2px이다. 기본 씬은 1.75픽셀 이웃과 비교하고 기본 깊이 임계값 0.12m를 거리에 따라 늘린다. Forward+에서는 화면의 법선 차이로 꺾이는 면의 경계도 그린다. 11~42m 구간의 원경은 안개색을 섞는다. 윤곽 패스 이후 반투명 전투 효과와 HUD를 그린다.
@@ -218,7 +220,7 @@ v0.2.2에서 작은 복셀 샘플 생성기/시각 스크립트/셰이더/씬 6�
 
 현재 `Simulation::create_dungeon()`이 바닥과 벽 3구간을 만들고 `create_environment()`가 기둥 4개의 위치와 붕괴 방향을 정한다. 배관/장갑벽은 기존 교체용 씬이다. `spawn_wave()`는 일반 웨이브 4×4 수량표와 플레이어 주변 8.5m 후보로 실전 적을 생성하며, 연습장에서는 `reset()`이 고정 표적 3개를 배치한다.
 
-5웨이브는 같은 `Simulation`에서 24×24셀 바닥과 1×2×3셀 엄폐벽 네 곳으로 교체한다. 이전 드롭·붕괴 예약·낙하 블록을 정리하고 청크 메시와 환경 표시를 다시 만든다. 적 종류 5는 기존 플레이어 슬롯 5를 보존해 전용 외형 슬롯 6에 연결한다. `resources/meltdown/characters/bosses/kiln_warden/kiln_warden.tscn`은 보스 외형, `resources/meltdown/maps/kiln_chamber/kiln_chamber.tscn`은 궁문·성화 장식이다. `scenes/kiln_boss.tscn`은 기본 씬을 상속하고 `start_at_boss`로 같은 전투를 바로 실행한다.
+5웨이브는 같은 `Simulation`에서 24×24셀 바닥과 1×2×3셀 엄폐벽 네 곳으로 교체한다. 이전 드롭·붕괴 예약·낙하 블록을 정리하고 청크 메시와 환경 표시를 다시 만든다. 적 종류 5는 기존 플레이어 슬롯 5를 보존해 전용 외형 슬롯 6에 연결한다. `kiln_warden_visual`은 보스 외형, `resources/meltdown/maps/kiln_chamber/kiln_chamber.tscn`은 궁문·성화 장식이다. `scenes/kiln_boss.tscn`은 기본 씬을 상속하고 `start_at_boss`로 같은 전투를 바로 실행한다.
 
 향후 맵 씬에는 1m 격자 기준 벽 시작점·길이·높이·방향, 함정 종류·위치·방향, 이름 있는 스폰 지점을 두는 안을 검토한다. 웨이브 리소스는 적 종류·수와 해당 지점을 참조한다. 예를 들어 2웨이브 사격형 2마리를 북쪽 입구에 연결한다. 재시작 시 배치 데이터를 읽어 C++ 시뮬레이션의 초기 지형과 스폰을 구성하는 것이 목표다.
 
@@ -315,6 +317,8 @@ sequence의 동시 탄 수는 현재 단계의 기준 각도 수 × 갈래 수�
 - 엔진 또는 테스트 환경 부족 시 실행하지 못한 항목과 재현 절차를 명시.
 
 ## 9. 변경 이력
+
+- v0.14.0 / 2026-12-14 — 마법기사와 고룡의 동작, 보스 이름 설정 및 비교 씬을 문서화했다.
 
 - v0.13.0 / 2026-12-14 — 플레이어와 보스 GLB의 관절, 재질, 전투 상태 연동과 대체 외형 처리 방식을 기록했다.
 

@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/meltdown/characters/player/astral_knight/astral_knight.gd" id="pose"]
+[ext_resource type="PackedScene" path="res://resources/meltdown/characters/player/astral_knight/astral_knight.glb" id="model"]
+
+[node name="VisualRoot" type="Node3D"]
+script = ExtResource("pose")
+
+[node name="Rig" parent="." instance=ExtResource("model")]
